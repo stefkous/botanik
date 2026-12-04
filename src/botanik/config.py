@@ -1,6 +1,6 @@
 from enum import IntEnum, StrEnum
 from typing import Literal, NamedTuple
-import typing
+
 
 PlayerID = Literal[1,2]
 ColumnIDs = Literal["A", "B", "C", "D", "E"]

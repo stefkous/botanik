@@ -6,22 +6,25 @@ from botanik.tile import Tile
 @dataclass(frozen=True)
 class Column:
     id: ColumnIDs 
-    central_tiles: tuple[Tile, ...] #last one is the top tile
+    central_tiles: tuple[Tile, ...] #last one is the top tile #central tiles can not be empty 
     players_tiles: tuple[Tile | None, Tile | None] # index 0 is player 1, index 1 is player 2
 
     def __post_init__(self):
         # check how many player registries we have & which ones
         if len(self.players_tiles) != 2:
             raise ValueError(f"players_tiles must be exactly 2, got {len(self.players_tiles)}")
+        # central tiles can not be empty
+        if len(self.central_tiles) == 0:
+            raise ValueError(f"central_tiles must contain at least one tile, got {len(self.central_tiles)}")
         object.__setattr__(self, 'central_tiles', tuple(self.central_tiles))
         object.__setattr__(self, 'players_tiles', tuple((self.players_tiles)))
 
 
     @classmethod
-    def new(cls, id: ColumnIDs) -> "Column":
+    def new(cls, id: ColumnIDs, starting_tile: Tile) -> "Column":
         return cls(
             id=id,
-            central_tiles=(),
+            central_tiles=(starting_tile,),
             players_tiles=(None, None)
         ) 
 

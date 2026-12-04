@@ -1,5 +1,7 @@
 from dataclasses import dataclass
-from botanik.config import TOTAL_TILES, TileTypes, type_mapping, Colours, Flowers, PlayerID, Side
+from functools import cached_property
+from botanik.config import TOTAL_TILES, ColumnIDs, TileTypes, type_mapping, Colours, Flowers, PlayerID, Side
+import random
 
 @dataclass(frozen=True)
 class Tile:
@@ -46,10 +48,28 @@ class AllTiles:
                 raise ValueError(f"tile color not recognized: {tile.color}")
             if tile.flowers not in list(Flowers.__members__.values()):
                 raise ValueError(f"tile flowers not recognized: {tile.flowers}")
+    
+    @classmethod
+    def create_tiles(cls) -> "AllTiles":
+        return cls(
+            tiles=[Tile(id=i, color=color, type=shape, flowers=flowers)
+                for i, (color, shape, flowers) in enumerate(
+                    [(color, shape, flowers)
+                        for color in Colours
+                        for shape in TileTypes
+                        for flowers in type_mapping[shape].flowers])]) 
+
+    
+    def shuffled_draw_stack(self, seed:int = 42) -> tuple[Tile]:
+        """Return a shuffled list of tiles to be used as the draw stack for the game."""
+        shuffled_tiles = self.tiles.copy()
+        random.Random(seed).shuffle(shuffled_tiles)
+        return tuple(shuffled_tiles)
 
             
 @dataclass(frozen=True)
 class SourceTile:
     belongs_to_player: PlayerID
     open_side: Side = Side.bottom
+
     
