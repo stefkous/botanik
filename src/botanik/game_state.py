@@ -20,7 +20,7 @@ class GameState:
     draw_stack: tuple[Tile, ...]
     board: Board
     machines: tuple[Machine, ...]
-    player_turn: int
+    round_starter: PlayerID
     round: int = 0
     seed: int = 42
     arrival_area: tuple[Tile, ...] = ()
@@ -29,8 +29,8 @@ class GameState:
     
 
     def __post_init__(self):
-        if self.player_turn not in [1, 2]:
-            raise ValueError(f"player_turn must be 1 or 2, got {self.player_turn}")
+        if self.round_starter not in [1, 2]:
+            raise ValueError(f"round_starter must be 1 or 2, got {self.round_starter}")
         if self.round < 0:
             raise ValueError(f"round must be >= 0, got {self.round}")
         if self.seed < 0 or self.seed is None:
@@ -53,6 +53,7 @@ class GameState:
             columns.append(column)
         board = Board(columns=tuple(columns))
         player_turn = random.Random(seed).choice([1, 2])
+        round_starter = player_turn
         # create the two machines
         machines = (Machine.new(player_id=1),
             Machine.new(player_id=2)
@@ -61,23 +62,31 @@ class GameState:
         return cls(
             draw_stack=shuffled_tiles,
             board=board,
-            player_turn=player_turn,
+            round_starter=round_starter,
             round=0,
             seed=seed,
             machines=machines
         )
 
+    @property
+    def player_turn(self) -> PlayerID:
+        """Return the player whose turn it is to play."""
+        return self.round_starter if (len(self.arrival_area) % 2 == 1 and len(self.arrival_area) > 0) else (self.round_starter % 2 + 1)
+
     def start_new_round(self) -> "GameState":
         """Start a new round of the game, drawing 3 tiles and placing them in the arrival area."""
         current_round = self.round + 1
+        current_starter = self.round_starter
         if len(self.draw_stack) < 3: #will be replaced by rules
             raise ValueError(f"Not enough tiles in the draw stack to start a new round. Only {len(self.draw_stack)} tiles left.")
         arrival_area, draw_stack = self.draw_stack[:3], self.draw_stack[3:]
-        next_player_turn = self.player_turn % 2 + 1  # switch player turn
+        if current_round > 1:
+            # alternate the round starter
+            current_starter = 2 if self.round_starter == 1 else 1
         return replace(self, 
                        draw_stack=draw_stack, 
-                       player_turn=next_player_turn, 
                        round=current_round, 
+                       round_starter=current_starter,
                        arrival_area=arrival_area)
 
         

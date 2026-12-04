@@ -123,12 +123,16 @@ def test_new_round_keeps_every_tile_exactly_once():
     assert sorted(ids) == list(range(65))
 
 
-def test_new_round_switches_the_player():
+def test_new_round_switches_the_round_starters():
+
     game = GameState.initiate_game(seed=42)
+    first_round = game.start_new_round()
+    second_round = first_round.start_new_round()
+    third_round = second_round.start_new_round()
 
-    after = game.start_new_round()
-
-    assert after.player_turn != game.player_turn
+    assert game.round_starter == first_round.round_starter
+    assert second_round.round_starter != first_round.round_starter
+    assert third_round.round_starter == first_round.round_starter
 
 
 def test_new_round_refuses_when_fewer_than_three_tiles_are_left():
