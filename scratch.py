@@ -1,7 +1,8 @@
 from botanik.game_state import GameState
+from botanik.rules import Action, apply
 from botanik.tile import Tile, AllTiles, SourceTile
 from botanik.board import Column, Board
-from botanik.config import Colours, TileTypes, Side
+from botanik.config import Colours, DestinationTypes, TileTypes, Side
 
 # tile_one = Tile(id=1, color=Colours.green, type=TileTypes.plant, flowers=3)
 # a = Column(
@@ -69,6 +70,9 @@ print("Player turn:", game.player_turn)
 # player x draws three tiles 
 new_state = game.start_new_round()
 print("New round started. Updated game state:")
+
+action = Action(tile=new_state.arrival_area[0], kind=DestinationTypes.central_pile, column_id="B")
+apply(new_state, action)
 
 # then the actions for the player
 

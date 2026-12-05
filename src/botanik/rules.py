@@ -1,9 +1,9 @@
 from typing import Any
 
 from botanik.board import Board, Column
-from botanik.config import DestinationTypes, PlayerID, ColumnIDs
+from botanik.config import DestinationTypes, PlayerID, ColumnIDs, TileTypes
 from botanik.game_state import GameState
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from botanik.machine import Machine
 from botanik.tile import Tile
@@ -61,56 +61,35 @@ def legal_actions(state: GameState) -> list[Action]:
 def apply(state: GameState, action: Action) -> GameState:
     """Apply the given action to the game state and return the new game state."""
 
-    player_id = state.player_turn
+    # get the constants for this action
+    new_state = state
+    whose_turn = state.player_turn
     column = next(col for col in state.board.columns if col.id == action.column_id)
 
+    # check the actions
     allowed_actions = legal_actions(state=state)
     if action not in allowed_actions:
         raise ValueError("This is not a legal action for this point of the game")
+
+    # recretae the arrival area, after removing the new tile
     new_arrival_area = tuple(tile for tile in state.arrival_area if tile != action.tile)
+
+    # check the action
     if action.kind ==DestinationTypes.player_side:
-        new_column = column.update_player_tile(player_id, action.tile)
+        new_column = column.update_player_tile(whose_turn, action.tile)
+    
     elif action.kind == DestinationTypes.central_pile:
-        # check the player's tiles
-        player_tiles = column.players_tiles
-        for existing_tile in enumerate(player_tiles):
-            if existing_tile.type == action.tile.type or existing_tile.color == action.tile.color:
-                continue
-            else:
-                new_pending_tile = PendingTile(existing_tile, id )
-
+        # check the player's tiles to check if somethign gets released
         new_column = column.update_central_tile(action.tile)
-    
+        for player, existing_tile in enumerate(new_column.players_tiles):
+            if existing_tile is None:
+                continue
+            if existing_tile.type != action.tile.type and existing_tile.color != action.tile.color:
+                # something gets released
+                new_state = new_state.update_pending_tiles(released_tile=existing_tile, player_id=(player+1))
+                new_column = new_column.update_player_tile(player_id=(player+1), new_player_tile=None)
+
     new_board = Board(columns=tuple(new_column if col.id == new_column.id else col for col in state.board.columns))
-    return GameState(
-        draw_stack=state.draw_stack,
-        board=new_board,
-        machines=state.machines,
-        round_starter=state.round_starter,
-        round=state.round,
-        seed=state.seed,
-        arrival_area=new_arrival_area,
-        pending_tiles=state.pending_tiles,
-        removed_tiles=state.removed_tiles)
-
-#    todo: what happens id  a tile gets released 
-
-
-    
-
-
-
-
-# # Legal Actoins are:
-
-# player side
-# 1. the space must be free (not occupied by another tile) 
-# 2. the tile must have a link to the central tile of the column (same color and/or same type)
-# 3. if it is not placeable in any places on your side (no link or no free space) you can only place it in central tile
-
-
-
-# central tile
-# 1. any central tile, no restrictions
-# 2. check if the tile will still have a link to the newly placed tile. ANy tile with no link, is immediately released 
-
+    return replace(new_state, 
+                   board=new_board,
+                   arrival_area = new_arrival_area)

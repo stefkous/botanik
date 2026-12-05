@@ -90,6 +90,12 @@ class GameState:
                        round_starter=current_starter,
                        arrival_area=arrival_area)
 
+    def update_pending_tiles(self, released_tile:Tile, player_id:PlayerID)-> "GameState":
+        new_pending_tile = PendingTile(tile=released_tile, player_id=player_id)
+        new_pending_tiles = self.pending_tiles + (new_pending_tile,)
+        return replace(self, 
+                       pending_tiles=new_pending_tiles)
+
         
 
 
