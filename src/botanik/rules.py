@@ -1,11 +1,11 @@
 from typing import Any
 
 from botanik.board import Board, Column
-from botanik.config import DestinationTypes, PlayerID, ColumnIDs, TileTypes
+from botanik.config import DestinationTypes, PlayerID, ColumnIDs, RotationDegrees, TileTypes
 from botanik.game_state import GameState
 from dataclasses import dataclass, replace
 
-from botanik.machine import Machine
+from botanik.machine import Machine, TilePosition
 from botanik.tile import Tile
 from botanik.game_state import PendingTile
 
@@ -23,6 +23,16 @@ class Action:
     def central_pile_move(cls, tile: Tile, column_id: ColumnIDs) -> "Action":
         return cls(tile=tile, kind=DestinationTypes.central_pile, column_id=column_id)
 
+@dataclass(frozen=True)
+class Placement:
+    pending_tile:PendingTile
+    tile_position: TilePosition
+    rotation:int
+
+    def __post_init__(self):
+        if self.rotation not in RotationDegrees:
+            raise ValueError("")
+            
 
 def is_over(game_state: GameState) -> bool:
     """Check if the game is over based on the current game state."""
@@ -93,3 +103,4 @@ def apply(state: GameState, action: Action) -> GameState:
     return replace(new_state, 
                    board=new_board,
                    arrival_area = new_arrival_area)
+

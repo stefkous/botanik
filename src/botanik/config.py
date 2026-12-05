@@ -36,6 +36,12 @@ class DestinationTypes(StrEnum):
     player_side = "player_side"
     central_pile = "central_pile"
 
+class RotationDegrees(IntEnum):
+    deg_0 = 0
+    deg_90 = 1
+    deg_180 = 2
+    deg_270 = 3
+
 class TypeFeatures(NamedTuple):
     sides: frozenset[Side]
     flowers: list[Flowers]

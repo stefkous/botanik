@@ -16,7 +16,7 @@ SOURCE_POSITION = TilePosition(x=0, y=0)
 
 @dataclass(frozen=True)
 class Machine:
-    tiles: Mapping[TilePosition, Tile | SourceTile]
+    tiles: Mapping[TilePosition, Tile | SourceTile, ]
 
     def __post_init__(self):
         if not isinstance(self.tiles.get(SOURCE_POSITION), SourceTile):
