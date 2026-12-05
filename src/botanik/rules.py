@@ -1,5 +1,5 @@
-from botanik.board import Board
-from botanik.config import DestinationTypes, ColumnIDs, RotationDegrees, Side
+from botanik.board import Board, Column
+from botanik.config import DestinationTypes, ColumnIDs, RotationDegrees, Side, TileTypes
 from botanik.game_state import GameState
 from dataclasses import dataclass, replace
 
@@ -31,10 +31,33 @@ class Placement:
         if self.rotation not in RotationDegrees:
             raise ValueError(f"Rotation must be one of {list(RotationDegrees)}, got {self.rotation}")
 
+@dataclass(frozen=True)
+class MecaSwap:
+    meca_tile: PendingTile
+    column_id: ColumnIDs
+
+    def __post_init__(self):
+        if self.meca_tile.tile.type != TileTypes.meca_botanist:
+            raise ValueError("Only Meca Botanist tiles can be swapped!")
+
+
 def is_over(game_state: GameState) -> bool:
     """Check if the game is over based on the current game state."""
     # The game is over if there are no tiles left in the draw stack and the arrival area is empty
     return len(game_state.draw_stack) == 0 and len(game_state.arrival_area) == 0 and len(game_state.pending_tiles) == 0
+
+def release_unlinked_tiles(state: GameState, column:Column)-> tuple[GameState, Column]:
+    new_state = state
+    new_column = column
+    for player, existing_tile in enumerate(column.players_tiles):
+        if existing_tile is None:
+            continue
+        if existing_tile.type != column.top_central_tile.type and existing_tile.color != column.top_central_tile.color:
+            # something gets released
+            new_state = new_state.update_pending_tiles(released_tile=existing_tile, player_id=(player+1))
+            new_column = new_column.update_player_tile(player_id=(player+1), new_player_tile=None)
+
+    return new_state, new_column
 
 def legal_actions(state: GameState) -> list[Action]:
     """Return the legal actions for the given game state."""
@@ -88,13 +111,7 @@ def apply_action(state: GameState, action: Action) -> GameState:
     elif action.kind == DestinationTypes.central_pile:
         # check the player's tiles to check if somethign gets released
         new_column = column.update_central_tile(action.tile)
-        for player, existing_tile in enumerate(new_column.players_tiles):
-            if existing_tile is None:
-                continue
-            if existing_tile.type != action.tile.type and existing_tile.color != action.tile.color:
-                # something gets released
-                new_state = new_state.update_pending_tiles(released_tile=existing_tile, player_id=(player+1))
-                new_column = new_column.update_player_tile(player_id=(player+1), new_player_tile=None)
+        new_state, new_column = release_unlinked_tiles(state=state, column=new_column)
 
     new_board = Board(columns=tuple(new_column if col.id == new_column.id else col for col in state.board.columns))
     return replace(new_state, 
@@ -145,3 +162,51 @@ def apply_placement(state:GameState, placement:Placement) -> GameState:
     return replace(state,
                    machines=new_machines,
                    pending_tiles=new_pending)
+
+def legal_swaps(state:GameState) -> list[MecaSwap]:
+
+    allowed_swaps = []
+    for pending_tile in state.pending_tiles:
+        if pending_tile.tile.type == TileTypes.meca_botanist:
+            allowed_swaps = []
+
+            # get all the central tiles
+            for column in state.board.columns:
+                top_tile = column.top_central_tile
+                if top_tile.type != TileTypes.meca_botanist:
+                    swap = MecaSwap(meca_tile=pending_tile, column_id=column.id)
+                    allowed_swaps.append(swap)
+
+    return allowed_swaps
+
+def apply_swap(state:GameState, swap_move: MecaSwap)->GameState:
+
+    if swap_move not in legal_swaps(state):
+        raise ValueError("This is not an allowed swap!")
+    # get the column
+    column = next(col for col in state.board.columns if col.id == swap_move.column_id)
+
+    # split the top central tile for the rest
+    new_central_pile = column.central_tiles[:-1] + (swap_move.meca_tile.tile,)
+    new_column = replace(column, central_tiles = new_central_pile)
+
+    new_state, new_column = release_unlinked_tiles(state=state, column=new_column)
+    # column updated 
+    new_board = Board(columns=tuple(new_column if col.id == new_column.id else col for col in new_state.board.columns))
+    # board updated
+    # remove the tile from pending
+    new_pending_tiles = tuple(p for p in new_state.pending_tiles if p != swap_move.meca_tile)
+    # add the new tile to pending
+    new_pending_tiles = new_pending_tiles + (PendingTile(tile = column.top_central_tile, player_id=swap_move.meca_tile.player_id),)
+
+    
+    return replace(new_state,
+                   board = new_board,
+                   pending_tiles = new_pending_tiles)
+
+
+
+
+
+
+

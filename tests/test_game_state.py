@@ -81,7 +81,7 @@ def test_same_seed_gives_the_same_game():
 
     assert first.draw_stack == second.draw_stack
     assert first.board == second.board
-    assert first.player_turn == second.player_turn
+    assert first.round_starter == second.round_starter
 
 
 def test_different_seeds_give_different_games():
@@ -127,12 +127,20 @@ def test_new_round_switches_the_round_starters():
 
     game = GameState.initiate_game(seed=42)
     first_round = game.start_new_round()
-    second_round = first_round.start_new_round()
-    third_round = second_round.start_new_round()
+    # The arrival area must be empty before the next round, so clear it as if the tiles were played.
+    second_round = replace(first_round, arrival_area=()).start_new_round()
+    third_round = replace(second_round, arrival_area=()).start_new_round()
 
     assert game.round_starter == first_round.round_starter
     assert second_round.round_starter != first_round.round_starter
     assert third_round.round_starter == first_round.round_starter
+
+
+def test_new_round_refuses_while_tiles_are_still_in_the_arrival_area():
+    game = GameState.initiate_game(seed=42).start_new_round()
+
+    with pytest.raises(ValueError):
+        game.start_new_round()
 
 
 def test_new_round_refuses_when_fewer_than_three_tiles_are_left():
