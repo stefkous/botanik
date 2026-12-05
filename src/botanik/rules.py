@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from botanik.machine import Machine
 from botanik.tile import Tile
+from botanik.game_state import PendingTile
 
 @dataclass(frozen=True)
 class Action:
@@ -56,6 +57,44 @@ def legal_actions(state: GameState) -> list[Action]:
                         actions.append(Action.player_side_move(tile=tile, column_id=column.id))
 
     return actions
+
+def apply(state: GameState, action: Action) -> GameState:
+    """Apply the given action to the game state and return the new game state."""
+
+    player_id = state.player_turn
+    column = next(col for col in state.board.columns if col.id == action.column_id)
+
+    allowed_actions = legal_actions(state=state)
+    if action not in allowed_actions:
+        raise ValueError("This is not a legal action for this point of the game")
+    new_arrival_area = tuple(tile for tile in state.arrival_area if tile != action.tile)
+    if action.kind ==DestinationTypes.player_side:
+        new_column = column.update_player_tile(player_id, action.tile)
+    elif action.kind == DestinationTypes.central_pile:
+        # check the player's tiles
+        player_tiles = column.players_tiles
+        for existing_tile in enumerate(player_tiles):
+            if existing_tile.type == action.tile.type or existing_tile.color == action.tile.color:
+                continue
+            else:
+                new_pending_tile = PendingTile(existing_tile, id )
+
+        new_column = column.update_central_tile(action.tile)
+    
+    new_board = Board(columns=tuple(new_column if col.id == new_column.id else col for col in state.board.columns))
+    return GameState(
+        draw_stack=state.draw_stack,
+        board=new_board,
+        machines=state.machines,
+        round_starter=state.round_starter,
+        round=state.round,
+        seed=state.seed,
+        arrival_area=new_arrival_area,
+        pending_tiles=state.pending_tiles,
+        removed_tiles=state.removed_tiles)
+
+#    todo: what happens id  a tile gets released 
+
 
     
 

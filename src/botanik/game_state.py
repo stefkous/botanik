@@ -15,6 +15,7 @@ class PendingTile:
         if self.player_id not in [1, 2]:
             raise ValueError(f"player_id must be 1 or 2, got {self.player_id}")
 
+
 @dataclass(frozen=True)
 class GameState:
     draw_stack: tuple[Tile, ...]
