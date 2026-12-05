@@ -204,6 +204,30 @@ def apply_swap(state:GameState, swap_move: MecaSwap)->GameState:
                    board = new_board,
                    pending_tiles = new_pending_tiles)
 
+def legal_placements(state: GameState) -> list[Placement]:
+    """Every way to put a pending (non-Meca) tile into its owner's machine."""
+    placements = []
+    for pending in state.pending_tiles:
+        if pending.tile.type == TileTypes.meca_botanist:
+            continue  # Mecas are swapped, never placed
+        machine = state.machines[pending.player_id - 1]
+        for position in legal_positions(machine):
+            for rotation in RotationDegrees:
+                placements.append(Placement(pending_tile=pending, tile_position=position, rotation=rotation))
+    return placements
+
+def legal_moves(state:GameState) -> list[Action | Placement | MecaSwap]:
+
+    possible_moves = []
+    if state.pending_tiles: #pending tiles is priority
+        possible_moves.extend(legal_swaps(state))
+        possible_moves.extend(legal_placements(state))
+        return possible_moves
+    if state.arrival_area: #then arrival area tiles (normal flow of the game)
+        possible_moves.extend(legal_actions(state))
+
+    return possible_moves
+
 
 
 
