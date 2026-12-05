@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from botanik.game_state import GameState
+from botanik.game_state import GameState, PendingTile
 from botanik.machine import SOURCE_POSITION
 from botanik.tile import SourceTile
 
@@ -19,7 +19,7 @@ def all_tile_ids(state: GameState) -> list[int]:
         ids += [tile.id for tile in column.central_tiles]
         ids += [tile.id for tile in column.players_tiles if tile is not None]
     for machine in state.machines:
-        ids += [tile.id for tile in machine.tiles.values() if not isinstance(tile, SourceTile)]
+        ids += [placed.tile.id for placed in machine.tiles.values() if not isinstance(placed, SourceTile)]
     return ids
 
 
@@ -141,3 +141,84 @@ def test_new_round_refuses_when_fewer_than_three_tiles_are_left():
 
     with pytest.raises(ValueError):
         almost_empty.start_new_round()
+
+
+# --- Whose turn it is -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("tiles_left, starter_plays", [(3, True), (2, False), (1, True)])
+def test_player_turn_follows_the_tiles_left_in_the_arrival_area(tiles_left, starter_plays):
+    state = GameState.initiate_game(seed=42).start_new_round()
+    state = replace(state, arrival_area=state.arrival_area[:tiles_left])
+    other = 2 if state.round_starter == 1 else 1
+
+    assert state.player_turn == (state.round_starter if starter_plays else other)
+
+
+# --- Pending tiles --------------------------------------------------------------
+
+
+def test_update_pending_tiles_adds_the_tile_for_that_player():
+    game = GameState.initiate_game(seed=42)
+    tile = game.draw_stack[0]
+
+    after = game.update_pending_tiles(released_tile=tile, player_id=2)
+
+    assert len(after.pending_tiles) == 1
+    assert after.pending_tiles[0] == PendingTile(tile=tile, player_id=2)
+
+
+def test_update_pending_tiles_keeps_earlier_pending_tiles_in_order():
+    game = GameState.initiate_game(seed=42)
+    first, second = game.draw_stack[0], game.draw_stack[1]
+
+    after = game.update_pending_tiles(first, 1).update_pending_tiles(second, 2)
+
+    assert [(p.tile, p.player_id) for p in after.pending_tiles] == [(first, 1), (second, 2)]
+
+
+def test_update_pending_tiles_leaves_the_old_state_unchanged():
+    game = GameState.initiate_game(seed=42)
+
+    game.update_pending_tiles(released_tile=game.draw_stack[0], player_id=1)
+
+    assert game.pending_tiles == ()
+
+
+def test_pending_tile_refuses_an_unknown_player():
+    game = GameState.initiate_game(seed=42)
+
+    with pytest.raises(ValueError):
+        PendingTile(tile=game.draw_stack[0], player_id=3)
+
+
+# --- GameState validation -------------------------------------------------------
+
+
+def test_game_state_refuses_an_unknown_round_starter():
+    with pytest.raises(ValueError):
+        replace(GameState.initiate_game(seed=42), round_starter=3)
+
+
+def test_game_state_refuses_a_negative_round():
+    with pytest.raises(ValueError):
+        replace(GameState.initiate_game(seed=42), round=-1)
+
+
+def test_game_state_refuses_a_negative_seed():
+    with pytest.raises(ValueError):
+        replace(GameState.initiate_game(seed=42), seed=-1)
+
+
+def test_game_state_refuses_machines_in_the_wrong_order():
+    game = GameState.initiate_game(seed=42)
+
+    with pytest.raises(ValueError):
+        replace(game, machines=(game.machines[1], game.machines[0]))
+
+
+def test_game_state_refuses_a_missing_machine():
+    game = GameState.initiate_game(seed=42)
+
+    with pytest.raises(ValueError):
+        replace(game, machines=(game.machines[0],))

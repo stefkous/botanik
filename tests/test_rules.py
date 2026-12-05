@@ -1,4 +1,4 @@
-"""Tests for legal_actions and apply: playing a tile on your side or on a central pile."""
+"""Tests for legal_actions, apply_action and is_over: playing a tile on your side or on a central pile."""
 
 from dataclasses import replace
 
@@ -7,7 +7,7 @@ import pytest
 from botanik.board import Board
 from botanik.config import DestinationTypes
 from botanik.game_state import GameState
-from botanik.rules import Action, apply, legal_actions
+from botanik.rules import Action, apply_action, is_over, legal_actions
 from botanik.tile import SourceTile, Tile
 
 
@@ -24,7 +24,7 @@ def all_tile_ids(state: GameState) -> list[int]:
         ids += [tile.id for tile in column.central_tiles]
         ids += [tile.id for tile in column.players_tiles if tile is not None]
     for machine in state.machines:
-        ids += [tile.id for tile in machine.tiles.values() if not isinstance(tile, SourceTile)]
+        ids += [placed.tile.id for placed in machine.tiles.values() if not isinstance(placed, SourceTile)]
     return ids
 
 
@@ -147,7 +147,7 @@ def test_no_actions_when_the_arrival_area_is_empty():
     assert legal_actions(state) == []
 
 
-# --- apply: playing on your own side ----------------------------------------
+# --- apply_action: playing on your own side ----------------------------------------
 
 
 def test_playing_on_your_side_puts_the_tile_in_your_space():
@@ -155,7 +155,7 @@ def test_playing_on_your_side_puts_the_tile_in_your_space():
     action = next(a for a in legal_actions(state) if a.kind == DestinationTypes.player_side)
     player = state.player_turn
 
-    after = apply(state, action)
+    after = apply_action(state, action)
 
     column = next(c for c in after.board.columns if c.id == action.column_id)
     assert column.get_player_tile(player) == action.tile
@@ -169,7 +169,7 @@ def test_apply_leaves_the_old_state_unchanged():
     action = legal_actions(state)[0]
     before = (state.board, state.arrival_area, state.pending_tiles)
 
-    apply(state, action)
+    apply_action(state, action)
 
     assert (state.board, state.arrival_area, state.pending_tiles) == before
 
@@ -179,17 +179,17 @@ def test_apply_refuses_an_illegal_action():
     not_in_arrival = state.draw_stack[0]
 
     with pytest.raises(ValueError):
-        apply(state, Action.central_pile_move(tile=not_in_arrival, column_id="A"))
+        apply_action(state, Action.central_pile_move(tile=not_in_arrival, column_id="A"))
 
 
-# --- apply: playing on a central pile ---------------------------------------
+# --- apply_action: playing on a central pile ---------------------------------------
 
 
 def test_playing_on_a_pile_puts_the_tile_on_top():
     state = fresh_round()
     tile = state.arrival_area[0]
 
-    after = apply(state, Action.central_pile_move(tile=tile, column_id="C"))
+    after = apply_action(state, Action.central_pile_move(tile=tile, column_id="C"))
 
     column = after.board.columns[2]
     assert column.top_central_tile == tile
@@ -202,7 +202,7 @@ def test_a_tile_that_still_links_is_not_released():
     played = state.arrival_area[0]
     state = with_player_tile(state, 2, 2, find_linked(state, played))
 
-    after = apply(state, Action.central_pile_move(tile=played, column_id="C"))
+    after = apply_action(state, Action.central_pile_move(tile=played, column_id="C"))
 
     assert after.board.columns[2].get_player_tile(2) is not None
     assert after.pending_tiles == ()
@@ -214,7 +214,7 @@ def test_a_tile_with_no_link_is_released_to_its_owner():
     released = find_unlinked(state, played)
     state = with_player_tile(state, 2, 2, released)
 
-    after = apply(state, Action.central_pile_move(tile=played, column_id="C"))
+    after = apply_action(state, Action.central_pile_move(tile=played, column_id="C"))
 
     assert after.board.columns[2].get_player_tile(2) is None
     assert len(after.pending_tiles) == 1
@@ -231,9 +231,35 @@ def test_both_players_tiles_can_be_released_at_once():
     second = find_unlinked(state, played)
     state = with_player_tile(state, 2, 2, second)
 
-    after = apply(state, Action.central_pile_move(tile=played, column_id="C"))
+    after = apply_action(state, Action.central_pile_move(tile=played, column_id="C"))
 
     column = after.board.columns[2]
     assert column.players_tiles == (None, None)
     assert {(p.tile, p.player_id) for p in after.pending_tiles} == {(first, 1), (second, 2)}
     assert sorted(all_tile_ids(after)) == list(range(65))
+
+
+# --- is_over ------------------------------------------------------------------
+
+
+def test_a_new_game_is_not_over():
+    assert not is_over(GameState.initiate_game(seed=42))
+
+
+def test_game_is_over_when_the_stack_and_the_arrival_area_are_empty():
+    state = replace(GameState.initiate_game(seed=42), draw_stack=(), arrival_area=())
+
+    assert is_over(state)
+
+
+def test_game_is_not_over_while_tiles_are_in_the_arrival_area():
+    state = fresh_round()
+    state = replace(state, draw_stack=())
+
+    assert not is_over(state)
+
+
+def test_game_is_not_over_while_tiles_are_in_the_draw_stack():
+    state = replace(fresh_round(), arrival_area=())
+
+    assert not is_over(state)

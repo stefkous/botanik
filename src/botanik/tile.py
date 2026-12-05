@@ -1,6 +1,5 @@
 from dataclasses import dataclass
-from functools import cached_property
-from botanik.config import TOTAL_TILES, ColumnIDs, TileTypes, type_mapping, Colours, Flowers, PlayerID, Side
+from botanik.config import TOTAL_TILES, TileTypes, type_mapping, Colours, Flowers, PlayerID, Side
 import random
 
 @dataclass(frozen=True)
@@ -13,17 +12,13 @@ class Tile:
     def __post_init__(self) -> None:
         # check the id is from 0-65 and unique
         if not 0 <= self.id <= 64:
-            raise ValueError(f"tile id is out of range, should be between {range(0,64)}")
+            raise ValueError(f"tile id is out of range, should be between 0 and 64")
         if self.type not in list(TileTypes.__members__.values()):
             raise ValueError(f"tile type not recognized: {self.type}")
         if self.color not in list(Colours.__members__.values()):
             raise ValueError(f"tile color not recognized: {self.color}")
         if self.flowers not in list(Flowers.__members__.values()):
             raise ValueError(f"tile flowers not recognized: {self.flowers}")
-        object.__setattr__(self, 'id', self.id)
-        object.__setattr__(self, 'color', self.color)
-        object.__setattr__(self, 'flowers', self.flowers)
-        object.__setattr__(self, 'type', self.type)
 
     @property
     def open_sides(self) -> frozenset[Side]:
@@ -60,7 +55,7 @@ class AllTiles:
                         for flowers in type_mapping[shape].flowers])]) 
 
     
-    def shuffled_draw_stack(self, seed:int = 42) -> tuple[Tile]:
+    def shuffled_draw_stack(self, seed:int = 42) -> tuple[Tile, ...]:
         """Return a shuffled list of tiles to be used as the draw stack for the game."""
         shuffled_tiles = self.tiles.copy()
         random.Random(seed).shuffle(shuffled_tiles)

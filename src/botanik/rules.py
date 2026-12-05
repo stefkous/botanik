@@ -1,7 +1,5 @@
-from typing import Any
-
-from botanik.board import Board, Column
-from botanik.config import DestinationTypes, PlayerID, ColumnIDs, RotationDegrees, TileTypes
+from botanik.board import Board
+from botanik.config import DestinationTypes, ColumnIDs, RotationDegrees, Side
 from botanik.game_state import GameState
 from dataclasses import dataclass, replace
 
@@ -27,25 +25,24 @@ class Action:
 class Placement:
     pending_tile:PendingTile
     tile_position: TilePosition
-    rotation:int
+    rotation:RotationDegrees
 
     def __post_init__(self):
         if self.rotation not in RotationDegrees:
-            raise ValueError("")
-            
+            raise ValueError(f"Rotation must be one of {list(RotationDegrees)}, got {self.rotation}")
 
 def is_over(game_state: GameState) -> bool:
     """Check if the game is over based on the current game state."""
     # The game is over if there are no tiles left in the draw stack and the arrival area is empty
-    return len(game_state.draw_stack) == 0 and len(game_state.arrival_area) == 0
+    return len(game_state.draw_stack) == 0 and len(game_state.arrival_area) == 0 and len(game_state.pending_tiles) == 0
 
 def legal_actions(state: GameState) -> list[Action]:
-    """Return the legal actions 
-    for the given game state."""
+    """Return the legal actions for the given game state."""
     actions = []
-
-    # move a tile to central pile
-    # get the central piles 
+    
+    # get the central piles
+    if not state.arrival_area:
+        return []
     for column in state.board.columns:
         for tile in state.arrival_area:
             actions.append(Action.central_pile_move(tile=tile, column_id=column.id))
@@ -68,7 +65,7 @@ def legal_actions(state: GameState) -> list[Action]:
 
     return actions
 
-def apply(state: GameState, action: Action) -> GameState:
+def apply_action(state: GameState, action: Action) -> GameState:
     """Apply the given action to the game state and return the new game state."""
 
     # get the constants for this action
@@ -104,3 +101,47 @@ def apply(state: GameState, action: Action) -> GameState:
                    board=new_board,
                    arrival_area = new_arrival_area)
 
+NEIGHBOUR_OFFSETS = {
+    Side.top:    (0, -1),
+    Side.right:  (1, 0),
+    Side.bottom: (0, 1),
+    Side.left:   (-1, 0),
+}
+
+def legal_positions(machine:Machine) -> set[TilePosition]:
+
+    allowed_positions = set()
+    for position, _ in machine.tiles.items():
+        for neighbor_offset in NEIGHBOUR_OFFSETS.values():
+            neighbor_position = TilePosition(position.x + neighbor_offset[0], position.y + neighbor_offset[1])
+            if neighbor_position in machine.tiles.keys():
+                continue
+            else:
+                allowed_positions.add(neighbor_position)
+
+    return allowed_positions
+
+def apply_placement(state:GameState, placement:Placement) -> GameState:
+    """Place one pending tile into its owner's machine and return the new state."""
+    pending = placement.pending_tile
+
+    # tile must be pending and the space must be allowed
+    if pending not in state.pending_tiles:
+        raise ValueError(f"{pending} is not waiting to be placed")
+    
+    # get the machine of the player 
+    machine = state.machines[pending.player_id-1]
+    if placement.tile_position not in legal_positions(machine):
+        raise ValueError(f"{placement.tile_position} is not an allowed position")
+    
+    new_machine = machine.with_tile(
+        position = placement.tile_position,
+        tile=pending.tile,
+        rotation=placement.rotation
+    )
+    new_machines = tuple(new_machine if i == (pending.player_id -1) else m for i, m in enumerate(state.machines))
+    new_pending = tuple(p for p in state.pending_tiles if p != pending)
+    print(f"There are {len(state.pending_tiles)} now pending")    
+    return replace(state,
+                   machines=new_machines,
+                   pending_tiles=new_pending)

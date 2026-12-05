@@ -1,12 +1,16 @@
 from types import MappingProxyType
 
-from botanik.tile import Tile, AllTiles, SourceTile
-from botanik.config import PlayerID
+from botanik.tile import Tile, SourceTile
+from botanik.config import PlayerID, RotationDegrees
 from dataclasses import dataclass
 import typing
 from typing import Mapping
 
-
+@dataclass(frozen=True)
+class PlacedTile:
+    tile: Tile
+    rotation:RotationDegrees
+    
 @dataclass(frozen=True)
 class TilePosition:
     x: int
@@ -16,7 +20,7 @@ SOURCE_POSITION = TilePosition(x=0, y=0)
 
 @dataclass(frozen=True)
 class Machine:
-    tiles: Mapping[TilePosition, Tile | SourceTile, ]
+    tiles: Mapping[TilePosition, PlacedTile | SourceTile, ]
 
     def __post_init__(self):
         if not isinstance(self.tiles.get(SOURCE_POSITION), SourceTile):
@@ -39,7 +43,9 @@ class Machine:
     def player_id(self) -> PlayerID:
         return self.source.belongs_to_player
 
-    def with_tile(self, position: TilePosition, tile: Tile) -> "Machine":
+    def with_tile(self, position: TilePosition, tile: Tile, rotation:RotationDegrees) -> "Machine":
         if position in self.tiles:
             raise ValueError(f"position {position} already occupied by {self.tiles[position]}")
-        return Machine(tiles={**self.tiles, position: tile})
+        return Machine(tiles={**self.tiles, position: PlacedTile(tile=tile, rotation=rotation)})
+
+    

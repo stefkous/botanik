@@ -1,63 +1,106 @@
+"""Tests for Column and Board."""
+
 import pytest
 
-from botanik.config import TileTypes, Colours
-from botanik.tile import Tile
-from botanik.board import Column, Board
+from botanik.board import Board, Column
+from botanik.tile import AllTiles
 
-test_tile = Tile(id=1, color=Colours.green, type=TileTypes.plant, flowers=3)
+TILES = AllTiles.create_tiles().tiles
 
-def test_board():
-    column_a = Column(
-        id="A",
-        central_tiles=[test_tile],
-        players_tiles={1: test_tile, 2: None},
-    )
-    column_b = Column(
-        id="B",
-        central_tiles=[test_tile],
-        players_tiles={1: None, 2: test_tile},
-    )
-    column_c = Column(
-        id="C",
-        central_tiles=[test_tile],
-        players_tiles={1: test_tile, 2: test_tile},
-    )
-    column_d = Column(
-        id="D",
-        central_tiles=[test_tile],
-        players_tiles={1: None, 2: None},
-    )
-    column_e = Column(
-        id="E",
-        central_tiles=[test_tile],
-        players_tiles={1: test_tile, 2: None},
-    )
-    board = Board(columns=[column_a, column_b, column_c, column_d, column_e])
-    assert len(board.columns) == 5
-    assert board.columns[0].id == "A"
-    assert board.columns[1].id == "B"
-    assert board.columns[2].id == "C"
-    assert board.columns[3].id == "D"
-    assert board.columns[4].id == "E"
 
-@pytest.mark.skip(reason="placeholder: swallows the error, passes if nothing is raised")
-def test_invalid_board():
-    try:
-        invalid_board = Board(columns=[Column(
-            id="A",
-            central_tiles=[test_tile],
-            players_tiles={1: test_tile, 2: None},
-        )])
-    except ValueError as e:
-        assert str(e) == "board must have 5 columns, got 1"
+def five_columns() -> list[Column]:
+    return [Column.new(id=column_id, starting_tile=TILES[i]) for i, column_id in enumerate("ABCDE")]
 
-@pytest.mark.skip(reason="placeholder: swallows the error; message is from the old dict model")
-def test_invalid_players_tiles():
-    try:
-        invalid_column = Column(
-            id="A",
-            central_tiles=[test_tile],
-            players_tiles={1: test_tile},
-        )
-    except ValueError as e:
-        assert str(e) == "players_tiles must have entries for both players 1 and 2, got dict_keys([1])"
+
+# --- Column ---------------------------------------------------------------------
+
+
+def test_new_column_has_one_central_tile_and_empty_player_spaces():
+    column = Column.new(id="A", starting_tile=TILES[0])
+
+    assert column.id == "A"
+    assert column.central_tiles == (TILES[0],)
+    assert column.players_tiles == (None, None)
+    assert column.top_central_tile == TILES[0]
+
+
+def test_column_turns_lists_into_tuples():
+    column = Column(id="A", central_tiles=[TILES[0]], players_tiles=[None, None])
+
+    assert isinstance(column.central_tiles, tuple)
+    assert isinstance(column.players_tiles, tuple)
+
+
+def test_column_refuses_an_empty_central_pile():
+    with pytest.raises(ValueError):
+        Column(id="A", central_tiles=(), players_tiles=(None, None))
+
+
+@pytest.mark.parametrize("players_tiles", [(None,), (None, None, None)])
+def test_column_refuses_anything_but_two_player_spaces(players_tiles):
+    with pytest.raises(ValueError):
+        Column(id="A", central_tiles=(TILES[0],), players_tiles=players_tiles)
+
+
+def test_update_central_tile_puts_the_tile_on_top():
+    column = Column.new(id="A", starting_tile=TILES[0])
+
+    after = column.update_central_tile(TILES[1])
+
+    assert after.central_tiles == (TILES[0], TILES[1])
+    assert after.top_central_tile == TILES[1]
+    assert column.central_tiles == (TILES[0],)
+
+
+@pytest.mark.parametrize("player, expected", [(1, (TILES[1], None)), (2, (None, TILES[1]))])
+def test_update_player_tile_fills_only_that_players_space(player, expected):
+    column = Column.new(id="A", starting_tile=TILES[0])
+
+    after = column.update_player_tile(player, TILES[1])
+
+    assert after.players_tiles == expected
+    assert after.get_player_tile(player) == TILES[1]
+    assert column.players_tiles == (None, None)
+
+
+def test_update_player_tile_with_none_empties_the_space():
+    column = Column.new(id="A", starting_tile=TILES[0]).update_player_tile(2, TILES[1])
+
+    after = column.update_player_tile(2, None)
+
+    assert after.players_tiles == (None, None)
+
+
+def test_updating_a_column_keeps_its_id_and_other_tiles():
+    column = Column.new(id="C", starting_tile=TILES[0]).update_player_tile(1, TILES[1])
+
+    after = column.update_central_tile(TILES[2]).update_player_tile(2, TILES[3])
+
+    assert after.id == "C"
+    assert after.players_tiles == (TILES[1], TILES[3])
+    assert after.central_tiles == (TILES[0], TILES[2])
+
+
+# --- Board ----------------------------------------------------------------------
+
+
+def test_board_holds_five_columns_in_order():
+    board = Board(columns=tuple(five_columns()))
+
+    assert [column.id for column in board.columns] == ["A", "B", "C", "D", "E"]
+
+
+@pytest.mark.parametrize("count", [0, 4, 6])
+def test_board_refuses_anything_but_five_columns(count):
+    columns = (five_columns() * 2)[:count]
+
+    with pytest.raises(ValueError):
+        Board(columns=tuple(columns))
+
+
+def test_board_refuses_an_unknown_column_id():
+    columns = five_columns()
+    columns[4] = Column.new(id="F", starting_tile=TILES[4])
+
+    with pytest.raises(ValueError):
+        Board(columns=tuple(columns))

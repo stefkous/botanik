@@ -34,7 +34,7 @@ class GameState:
             raise ValueError(f"round_starter must be 1 or 2, got {self.round_starter}")
         if self.round < 0:
             raise ValueError(f"round must be >= 0, got {self.round}")
-        if self.seed < 0 or self.seed is None:
+        if self.seed is None or self.seed < 0:
             raise ValueError(f"seed must be >= 0, got {self.seed}")
         # check that machines are for the correct players
         if len(self.machines) != 2:
@@ -72,7 +72,9 @@ class GameState:
     @property
     def player_turn(self) -> PlayerID:
         """Return the player whose turn it is to play."""
-        return self.round_starter if (len(self.arrival_area) % 2 == 1 and len(self.arrival_area) > 0) else (self.round_starter % 2 + 1)
+        if len(self.arrival_area) == 0:
+            raise ValueError("There are no tiles in arrival area currently to play.")
+        return self.round_starter if len(self.arrival_area) % 2 == 1 else (self.round_starter % 2 + 1)
 
     def start_new_round(self) -> "GameState":
         """Start a new round of the game, drawing 3 tiles and placing them in the arrival area."""
@@ -80,6 +82,8 @@ class GameState:
         current_starter = self.round_starter
         if len(self.draw_stack) < 3: #will be replaced by rules
             raise ValueError(f"Not enough tiles in the draw stack to start a new round. Only {len(self.draw_stack)} tiles left.")
+        if self.arrival_area:
+            raise ValueError("Arrival area is not empty, can not start a new round.")
         arrival_area, draw_stack = self.draw_stack[:3], self.draw_stack[3:]
         if current_round > 1:
             # alternate the round starter
