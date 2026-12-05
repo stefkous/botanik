@@ -32,6 +32,10 @@ class Side(IntEnum):
     bottom = 2
     left = 3
 
+class DestinationTypes(StrEnum):
+    player_side = "player_side"
+    central_pile = "central_pile"
+
 class TypeFeatures(NamedTuple):
     sides: frozenset[Side]
     flowers: list[Flowers]
