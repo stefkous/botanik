@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from botanik.config import PlayerID
 from botanik.game_state import GameState
+from botanik.machine import Machine
 from botanik.rules import Action, MecaSwap, Placement
 from botanik.tile import PendingTile
 from sim.agents import Move
@@ -50,19 +51,30 @@ class GardenerAgent:
     def __post_init__(self) -> None:
         self.rng = random.Random(f"{self.seed}:{self.player_id}")
 
+    def arrival(self, state: GameState, actions: list[Action]) -> list[Action]:
+        """Rules A1 to A6."""
+        return choose_arrival(state, self.player_id, actions)
+
+    def placement(self, machine: Machine, placements: list[Placement]) -> list[Placement]:
+        """Rules B1 to B4."""
+        return choose_placement(machine, placements)
+
+    def swap(self, state: GameState, swaps: list[MecaSwap]) -> list[MecaSwap]:
+        """Rules C1 to C3."""
+        return choose_swap(state, state.machines[self.player_id - 1], swaps)
+
     def candidates(self, state: GameState, moves: list[Move]) -> list[Move]:
         """The moves left after the rule group that applies to this decision."""
         actions = [move for move in moves if isinstance(move, Action)]
         if actions:
-            return list(choose_arrival(state, self.player_id, actions))
+            return list(self.arrival(state, actions))
         own = oldest_pending_moves(state, moves)
         swaps = [move for move in own if isinstance(move, MecaSwap)]
         if swaps:
-            return list(choose_swap(state, state.machines[self.player_id - 1], swaps))
+            return list(self.swap(state, swaps))
         placements = [move for move in own if isinstance(move, Placement)]
         if placements:
-            machine = state.machines[self.player_id - 1]
-            return list(choose_placement(machine, placements))
+            return list(self.placement(state.machines[self.player_id - 1], placements))
         return own
 
     def choose(self, state: GameState, moves: list[Move]) -> Move:

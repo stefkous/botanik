@@ -51,4 +51,17 @@ poetry run python -m analysis.tournament --seeds 2 --slow-seeds 1 --rollouts 1  
   `head_to_head_*.png` slide charts, `luck_or_skill.png` and `mean_scores.png`.
 - Findings come from `analysis/findings/strategies.md`.
 
+## Extras
+
+Smart Monte Carlo, three gardener variants (tidy, specialist, spoiler) and the detective.
+Decisions 35 to 44 in [decisions.md](decisions.md); results in `analysis/results/extras/`.
+
+```sh
+poetry run python -m analysis.extras      # smart Monte Carlo and the variants, about 8 minutes
+poetry run python -m analysis.detective   # the detective and the oracle, about 1 minute
+```
+
+The detective's best responses come from `results/strategies/games.csv`, so run the tournament
+first. Findings come from `analysis/findings/extras.md`.
+
 Tests for the runner and the agents: `poetry run pytest sim/tests`.

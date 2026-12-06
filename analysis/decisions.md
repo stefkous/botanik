@@ -45,3 +45,20 @@ Signed off on 6 December 2026, before the agents were written.
 | 32 | With two pending tiles of its own, the gardener handles them oldest first | The rules don't set an order |
 | 33 | Gardener B1 "matching colour" = the gap-filling tile sits next to at least one tile of its own colour | |
 | 34 | Gardener C3 colour groups count all machine tiles, connected to the Source or not | |
+
+## Extras: smarter Monte Carlo, gardener variants, the detective
+
+Signed off on 6 December 2026. Results in `analysis/results/extras/`.
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 35 | Smart Monte Carlo: N = 10 rollouts with rule-based players, only the 5 best moves by greedy's value (ties at the cut at random), each rollout stops after the current round plus 3 more and scores the machines as they stand | Affordable rollouts that play better than random |
+| 36 | Smart Monte Carlo plays the tournament's Monte Carlo (N = 4, random rollouts, every move, full games) and the gardener, 20 seeds × 2 seats each | |
+| 37 | The tidy gardener: "connected to the Source" comes first, ahead of B1–B4 | Tests decision 28: the gardener drops 6.8 disconnected tiles per machine |
+| 38 | The specialist: at the end of round 2, fixes its targets as the 2 most common colours over its side and machine (ties at random); these replace "my colours" in A2, A4 and C3. Before that it plays as the gardener | Tests whether committing to colours early builds bigger groups |
+| 39 | The spoiler: in rounds 18–20, first prefers a central play that releases an opponent's tile with no legal spot in their machine (so it is removed), overriding A1. Otherwise it plays as the gardener | Tests whether forced removals hurt the opponent |
+| 40 | Each variant plays random, rule-based, greedy and the gardener, 100 seeds × 2 seats. The gardener's own tournament rows are the comparison | Same seeds as the tournament, so nothing is replayed |
+| 41 | The detective's suspects are the 4 tournament types: random, rule-based, greedy, gardener. It plays all 7 opponents (those 4 plus tidy, specialist, spoiler), 50 seeds × 2 seats. Against the 3 variants it can only guess one of its 4 suspects, reported as "unseen opponent → guessed as X" | Every suspect has a column in the tournament grid, so a best response always exists |
+| 42 | Detective likelihood = 0.9 × P(move given type) + 0.1 × 1/(number of moves), from a uniform prior. P is uniform over the moves that type would pick between | One unexpected move doesn't rule a type out |
+| 43 | From round 6, the detective plays the best response to the most likely type: the highest win rate against that type in the tournament grid only, self-play counted as (1 − draws)/2, never the detective itself. Monte Carlo is never a candidate response | Monte Carlo is too slow for this run, and wherever it tops a column the gap to the next agent is within the intervals (against random: 100%, n = 100, against the gardener's 99.5%, n = 200) |
+| 44 | Comparisons: the plain gardener on the same seeds, and an "oracle" that plays the best response from round 1, knowing the true type | Shows what perfect identification would be worth |

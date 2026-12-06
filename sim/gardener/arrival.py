@@ -111,13 +111,21 @@ def my_colour_counts(state: GameState, me: PlayerID) -> Counter[Colours]:
 
 
 def choose_arrival(
-    state: GameState, me: PlayerID, actions: list[Action]
+    state: GameState,
+    me: PlayerID,
+    actions: list[Action],
+    fixed_colours: set[Colours] | None = None,
 ) -> list[Action]:
-    """Narrow the arrival-area plays by rules A1 to A6, in order. Ties are left to the caller."""
-    counts = my_colour_counts(state, me)
-    targets = {
-        colour for colour, count in counts.items() if count == max(counts.values())
-    }
+    """Narrow the arrival-area plays by rules A1 to A6, in order. Ties are left to the caller.
+
+    `fixed_colours`, if given, replaces "my colours" (the specialist's fixed targets).
+    """
+    if fixed_colours is None:
+        counts = my_colour_counts(state, me)
+        targets = {colour for colour, count in counts.items() if count == max(counts.values())}
+    else:
+        counts = Counter(fixed_colours)
+        targets = fixed_colours
     their_colours = top_colours(machine_tiles(state, opponent(me)))
 
     candidates = prefer(actions, partial(not_only_for_opponent, state, me))

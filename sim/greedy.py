@@ -19,17 +19,14 @@ def placed_machines(state: GameState, placement: Placement) -> tuple[Machine, ..
         placement.tile_position, placement.pending_tile.tile, placement.rotation
     )
     return tuple(
-        after if index == owner - 1 else other
-        for index, other in enumerate(state.machines)
+        after if index == owner - 1 else other for index, other in enumerate(state.machines)
     )
 
 
 def placement_value(state: GameState, placement: Placement, player: PlayerID) -> int:
     """`player`'s score difference straight after `placement`."""
     machines = placed_machines(state, placement)
-    return calculate_score(machines[player - 1]) - calculate_score(
-        machines[opponent(player) - 1]
-    )
+    return calculate_score(machines[player - 1]) - calculate_score(machines[opponent(player) - 1])
 
 
 def settle(state: GameState, rng: random.Random) -> GameState:
@@ -37,9 +34,7 @@ def settle(state: GameState, rng: random.Random) -> GameState:
     while state.pending_tiles:
         player, own_moves = deciding_player(state, legal_moves(state))
         if not own_moves:
-            raise stuck(
-                state, f"player {player} has a pending tile but no legal move for it"
-            )
+            raise stuck(state, f"player {player} has a pending tile but no legal move for it")
         values = [
             placement_value(state, move, player)
             if isinstance(move, Placement)
@@ -71,11 +66,13 @@ class GreedyAgent:
         """My score difference straight after `move`, released tiles placed."""
         if isinstance(move, Placement):
             return placement_value(state, move, self.player_id)
-        return score_difference(
-            settle(apply_move(state, move), self.rng), self.player_id
-        )
+        return score_difference(settle(apply_move(state, move), self.rng), self.player_id)
+
+    def candidates(self, state: GameState, moves: list[Move]) -> list[Move]:
+        """The moves tied for the best score difference straight after them."""
+        values = [self.value(state, move) for move in moves]
+        return [move for move, value in zip(moves, values) if value == max(values)]
 
     def choose(self, state: GameState, moves: list[Move]) -> Move:
-        """The move with the best score difference straight after it."""
-        values = [self.value(state, move) for move in moves]
-        return pick_best(moves, values, self.rng)
+        """One of the moves with the best score difference, ties broken at random."""
+        return self.rng.choice(self.candidates(state, moves))

@@ -5,7 +5,7 @@ from botanik.config import PlayerID
 from botanik.game_state import GameState
 from botanik.machine import Machine
 from botanik.rules import Action, MecaSwap, apply_move, legal_moves, write_scores
-from sim.agents import Agent, Move
+from sim.agents import Agent, Move, Observer
 
 logger = logging.getLogger(__name__)
 
@@ -62,21 +62,34 @@ def stuck(state: GameState, reason: str) -> EngineStuckError:
     return EngineStuckError(f"Seed {state.seed}, round {state.round}: {reason}")
 
 
-def play_out(state: GameState, agents: dict[PlayerID, Agent]) -> GameState:
-    """Play from `state` until the game is over and return the final state."""
+def show_opponent(
+    agents: dict[PlayerID, Agent], player: PlayerID, state: GameState, moves: list[Move], move: Move
+) -> None:
+    """Let the other player see `player`'s options and choice, if it wants to."""
+    for other, agent in agents.items():
+        if other != player and isinstance(agent, Observer):
+            agent.observe(state, moves, move)
+
+
+def play_out(
+    state: GameState, agents: dict[PlayerID, Agent], last_round: int | None = None
+) -> GameState:
+    """Play from `state` until the game is over, or `last_round` is finished, and return it."""
     while True:
         moves = legal_moves(state)
         if not moves:
             if state.pending_tiles:
                 raise stuck(state, f"no legal moves with {len(state.pending_tiles)} pending tiles")
-            if not state.draw_stack:
+            if not state.draw_stack or (last_round is not None and state.round >= last_round):
                 return state
             state = state.start_new_round()
             continue
         player, own_moves = deciding_player(state, moves)
         if not own_moves:
             raise stuck(state, f"player {player} has a pending tile but no legal move for it")
-        state = apply_move(state, agents[player].choose(state, own_moves))
+        move = agents[player].choose(state, own_moves)
+        show_opponent(agents, player, state, own_moves, move)
+        state = apply_move(state, move)
 
 
 def player_result(machine: Machine, score: int, connected_tiles: int) -> PlayerResult:

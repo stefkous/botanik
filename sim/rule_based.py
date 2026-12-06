@@ -51,9 +51,12 @@ class RuleBasedAgent:
     def __post_init__(self) -> None:
         self.rng = random.Random(f"{self.seed}:{self.player_id}")
 
-    def choose(self, state: GameState, moves: list[Move]) -> Move:
-        """Narrow `moves` by the three habits in order, then pick one at random."""
+    def candidates(self, state: GameState, moves: list[Move]) -> list[Move]:
+        """The moves left after the three habits, in order."""
         candidates = prefer(moves, on_my_side)
         candidates = prefer(candidates, partial(keeps_my_tile, state, self.player_id))
-        candidates = prefer(candidates, partial(connects_to_source, state))
-        return self.rng.choice(candidates)
+        return prefer(candidates, partial(connects_to_source, state))
+
+    def choose(self, state: GameState, moves: list[Move]) -> Move:
+        """Narrow `moves` by the three habits, then pick one at random."""
+        return self.rng.choice(self.candidates(state, moves))

@@ -34,11 +34,20 @@ def grows_group(state: GameState, colours: set[Colours], swap: MecaSwap) -> bool
 
 
 def choose_swap(
-    state: GameState, machine: Machine, swaps: list[MecaSwap]
+    state: GameState,
+    machine: Machine,
+    swaps: list[MecaSwap],
+    fixed_colours: set[Colours] | None = None,
 ) -> list[MecaSwap]:
-    """Narrow the Meca swaps by rules C1 to C3, in order. Ties are left to the caller."""
-    sizes = colour_group_sizes(machine)
-    biggest = {colour for colour, size in sizes.items() if size == max(sizes.values())}
+    """Narrow the Meca swaps by rules C1 to C3, in order. Ties are left to the caller.
+
+    `fixed_colours`, if given, replaces my biggest group's colour (the specialist's targets).
+    """
+    if fixed_colours is None:
+        sizes = colour_group_sizes(machine)
+        biggest = {colour for colour, size in sizes.items() if size == max(sizes.values())}
+    else:
+        biggest = fixed_colours
 
     candidates = best_by(swaps, partial(taken_flowers, state))
     candidates = prefer(candidates, partial(fills_gap, state, machine))
