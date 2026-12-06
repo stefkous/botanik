@@ -1,7 +1,7 @@
 from types import MappingProxyType
 
 from botanik.tile import Tile, SourceTile
-from botanik.config import PlayerID, RotationDegrees
+from botanik.config import PlayerID, RotationDegrees, Side
 from dataclasses import dataclass
 import typing
 from typing import Mapping
@@ -10,6 +10,17 @@ from typing import Mapping
 class PlacedTile:
     tile: Tile
     rotation:RotationDegrees
+
+    @property
+    def rotated_open_sides(self)->frozenset[Side]:
+        current_open_sides = set()
+        for side in self.tile.open_sides:
+            open_side = (side + self.rotation) % 4
+            current_open_sides.add(open_side)
+
+        return frozenset(current_open_sides)
+
+
     
 @dataclass(frozen=True)
 class TilePosition:

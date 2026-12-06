@@ -2,7 +2,7 @@
 
 import pytest
 
-from botanik.config import RotationDegrees
+from botanik.config import RotationDegrees, Side, TileTypes
 from botanik.machine import SOURCE_POSITION, Machine, PlacedTile, TilePosition
 from botanik.tile import AllTiles, SourceTile
 
@@ -106,3 +106,52 @@ def test_with_tile_can_be_chained():
 def test_tile_positions_with_the_same_coordinates_are_equal():
     assert TilePosition(1, 2) == TilePosition(x=1, y=2)
     assert len({TilePosition(1, 2), TilePosition(1, 2)}) == 1
+
+
+# --- PlacedTile.rotated_open_sides ----------------------------------------------
+
+
+def tile_of(tile_type):
+    return next(t for t in TILES if t.type == tile_type)
+
+
+@pytest.mark.parametrize(
+    "rotation, expected",
+    [
+        (RotationDegrees.deg_0, {Side.right, Side.bottom}),
+        (RotationDegrees.deg_90, {Side.bottom, Side.left}),
+        (RotationDegrees.deg_180, {Side.left, Side.top}),
+        (RotationDegrees.deg_270, {Side.top, Side.right}),
+    ],
+)
+def test_corner_pipes_turn_clockwise_with_the_rotation(rotation, expected):
+    placed = PlacedTile(tile=tile_of(TileTypes.corner), rotation=rotation)
+
+    assert placed.rotated_open_sides == frozenset(expected)
+
+
+def test_straight_turned_once_runs_left_to_right():
+    placed = PlacedTile(tile=tile_of(TileTypes.straight), rotation=RotationDegrees.deg_90)
+
+    assert placed.rotated_open_sides == frozenset({Side.right, Side.left})
+
+
+@pytest.mark.parametrize("rotation", list(RotationDegrees))
+def test_cross_has_all_four_pipes_in_every_rotation(rotation):
+    placed = PlacedTile(tile=tile_of(TileTypes.cross), rotation=rotation)
+
+    assert placed.rotated_open_sides == frozenset(Side)
+
+
+@pytest.mark.parametrize("rotation", list(RotationDegrees))
+def test_meca_botanist_has_no_pipes_in_any_rotation(rotation):
+    placed = PlacedTile(tile=tile_of(TileTypes.meca_botanist), rotation=rotation)
+
+    assert placed.rotated_open_sides == frozenset()
+
+
+@pytest.mark.parametrize("tile_type", list(TileTypes))
+def test_no_rotation_keeps_the_printed_pipes(tile_type):
+    tile = tile_of(tile_type)
+
+    assert PlacedTile(tile=tile, rotation=RotationDegrees.deg_0).rotated_open_sides == tile.open_sides

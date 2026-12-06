@@ -1,10 +1,12 @@
+import typing
+
 from botanik.board import Board, Column
-from botanik.config import DestinationTypes, ColumnIDs, RotationDegrees, Side, TileTypes
+from botanik.config import DestinationTypes, ColumnIDs, NEIGHBOUR_OFFSETS, PlayerID, RotationDegrees, Side, TileTypes
 from botanik.game_state import GameState
 from dataclasses import dataclass, replace
 
-from botanik.machine import Machine, TilePosition
-from botanik.tile import Tile
+from botanik.machine import SOURCE_POSITION, Machine, TilePosition
+from botanik.tile import SourceTile, Tile
 from botanik.game_state import PendingTile
 
 @dataclass(frozen=True)
@@ -117,13 +119,6 @@ def apply_action(state: GameState, action: Action) -> GameState:
                    board=new_board,
                    arrival_area = new_arrival_area)
 
-NEIGHBOUR_OFFSETS = {
-    Side.top:    (0, -1),
-    Side.right:  (1, 0),
-    Side.bottom: (0, 1),
-    Side.left:   (-1, 0),
-}
-
 def legal_positions(machine:Machine) -> set[TilePosition]:
 
     allowed_positions = set()
@@ -154,7 +149,7 @@ def apply_placement(state:GameState, placement:Placement) -> GameState:
     )
     new_machines = tuple(new_machine if i == (pending.player_id -1) else m for i, m in enumerate(state.machines))
     new_pending = tuple(p for p in state.pending_tiles if p != pending)
-    print(f"There are {len(state.pending_tiles)} now pending")    
+
     return replace(state,
                    machines=new_machines,
                    pending_tiles=new_pending)
@@ -235,6 +230,57 @@ def apply_move(state:GameState, move:Action | Placement | MecaSwap)-> GameState:
     
     return new_state
 
+@dataclass(frozen=True)
+class ScoreBoard:
+    player_1_score: int
+    player_2_score: int
+    player_1_tile_count: int
+    player_2_tile_count: int
+
+    def __post_init__(self):
+        if self.player_1_score < 0 or self.player_2_score < 0:
+            raise ValueError("Scores can not be negative!")
+        if self.player_1_tile_count > 67 or self.player_2_tile_count > 67:
+            raise ValueError("We can not have more than 67 tiles per player")
+
+    @property
+    def winner(self):
+        pass
 
 
+def connected_positions(machine:Machine)-> set[TilePosition]:
+    
+    # get all the machine positions and tiles
+    machine_grid = machine.tiles
+
+    # We start from the source tile
+    reached = {SOURCE_POSITION}
+    # positions left to check
+    to_visit = [SOURCE_POSITION]
+
+    while to_visit:
+        # actual tile position
+        position = to_visit.pop()
+        tile = machine_grid[position]
+
+        if isinstance(tile, SourceTile):
+            my_pipes = {tile.open_side}
+        else:
+            my_pipes = tile.rotated_open_sides
+
+        for side in my_pipes:
+            dx, dy = NEIGHBOUR_OFFSETS[side]
+            neighbour_tile = TilePosition(position.x + dx, position.y + dy)
+
+            if neighbour_tile in machine_grid and neighbour_tile not in reached:
+                facing_side = (side + 2) % 4
+                if facing_side in machine_grid[neighbour_tile].rotated_open_sides:
+                    reached.add(neighbour_tile)
+                    to_visit.append(neighbour_tile)
+
+    return reached
+
+
+def score(state:GameState)->int:
+    pass
 

@@ -1,9 +1,9 @@
 from enum import IntEnum, StrEnum
 from typing import Literal, NamedTuple
 
-
 PlayerID = Literal[1,2]
 ColumnIDs = Literal["A", "B", "C", "D", "E"]
+
 
 class Flowers(IntEnum):
     zero_points = 0
@@ -31,6 +31,13 @@ class Side(IntEnum):
     right = 1
     bottom = 2
     left = 3
+
+NEIGHBOUR_OFFSETS = {
+    Side.top:    (0, -1),
+    Side.right:  (1, 0),
+    Side.bottom: (0, 1),
+    Side.left:   (-1, 0),
+}
 
 class DestinationTypes(StrEnum):
     player_side = "player_side"

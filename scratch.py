@@ -1,28 +1,27 @@
 import random
 
 from botanik.game_state import GameState
-from botanik.rules import apply_action, legal_actions
-from botanik.tile import Tile, AllTiles, SourceTile
-from botanik.board import Column, Board
-from botanik.config import Colours, DestinationTypes, TileTypes, Side
+from botanik.rules import apply_move, connected_positions, legal_moves
 
+state = GameState.initiate_game(seed=263)
+rng = random.Random(263)
 
-game = GameState.initiate_game()
-print("Game setup complete. Initial game state:")
+while True:
+    moves = legal_moves(state)
+    if not moves:
+        if state.draw_stack:
+            state = state.start_new_round()
+            continue
+        break
+    state = apply_move(state, rng.choice(moves))
 
-rng = random.Random(0)
-state = game
-while not state.pending_tiles:
-    if not state.arrival_area:
-        state = state.start_new_round()
-        print(f"\n--- Round {state.round} | starter: player {state.round_starter}")
-    player = state.player_turn
-    action = rng.choice(legal_actions(state))
-    state = apply_action(state, action)
-    print(f"player {player}: {action.tile.color} {action.tile.type} -> {action.kind} {action.column_id}")
+print("Game over after", state.round, "rounds")
 
-    
-print("A tile was released")
-for p in state.pending_tiles:
-    print(f"  pending for player {p.player_id}: {p.tile.color} {p.tile.type}")
-print("tiles still in arrival area:", len(state.arrival_area))
+for machine in state.machines:
+    print("\nPlayer", machine.player_id)
+    for position, placed in machine.tiles.items():
+        print(position, placed)
+
+machine_1, machine_2 = state.machines
+
+connected_positions(machine_1)
