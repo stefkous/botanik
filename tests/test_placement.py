@@ -7,7 +7,7 @@ import pytest
 from botanik.config import RotationDegrees
 from botanik.game_state import GameState, PendingTile
 from botanik.machine import SOURCE_POSITION, Machine, PlacedTile, TilePosition
-from botanik.rules import Placement, apply_placement, legal_positions
+from botanik.rules import Placement, apply_placement, legal_placements, legal_positions
 from botanik.tile import AllTiles, SourceTile
 
 TILES = AllTiles.create_tiles().tiles
@@ -25,6 +25,11 @@ def all_tile_ids(state: GameState) -> list[int]:
     for machine in state.machines:
         ids += [placed.tile.id for placed in machine.tiles.values() if not isinstance(placed, SourceTile)]
     return ids
+
+
+def first_legal(state: GameState, pending: PendingTile) -> Placement:
+    """The first legal placement for this pending tile (the pipe rules decide which ones exist)."""
+    return next(p for p in legal_placements(state) if p.pending_tile == pending)
 
 
 def with_pending(state: GameState, player: int, count: int = 1) -> GameState:
@@ -122,20 +127,19 @@ def test_placement_refuses_any_other_rotation(rotation):
 
 def test_placement_puts_the_tile_in_its_owners_machine_with_its_rotation():
     state = with_pending(GameState.initiate_game(seed=42), player=2)
-    pending = state.pending_tiles[0]
-    position = TilePosition(0, 1)
+    placement = first_legal(state, state.pending_tiles[0])
 
-    after = apply_placement(state, Placement(pending_tile=pending, tile_position=position, rotation=RotationDegrees.deg_90))
+    after = apply_placement(state, placement)
 
-    assert after.machines[1].tiles[position] == PlacedTile(tile=pending.tile, rotation=RotationDegrees.deg_90)
+    placed = after.machines[1].tiles[placement.tile_position]
+    assert placed == PlacedTile(tile=placement.pending_tile.tile, rotation=placement.rotation)
     assert after.machines[0] == state.machines[0]
 
 
 def test_placed_tile_is_no_longer_pending():
     state = with_pending(GameState.initiate_game(seed=42), player=1)
-    pending = state.pending_tiles[0]
 
-    after = apply_placement(state, Placement(pending_tile=pending, tile_position=TilePosition(0, 1), rotation=0))
+    after = apply_placement(state, first_legal(state, state.pending_tiles[0]))
 
     assert after.pending_tiles == ()
 
@@ -144,7 +148,7 @@ def test_placing_one_tile_leaves_the_other_pending_tiles():
     state = with_pending(GameState.initiate_game(seed=42), player=1, count=2)
     first, second = state.pending_tiles
 
-    after = apply_placement(state, Placement(pending_tile=first, tile_position=TilePosition(0, 1), rotation=0))
+    after = apply_placement(state, first_legal(state, first))
 
     assert after.pending_tiles == (second,)
 
@@ -152,9 +156,7 @@ def test_placing_one_tile_leaves_the_other_pending_tiles():
 def test_placement_keeps_every_tile_exactly_once():
     state = with_pending(GameState.initiate_game(seed=42), player=1)
 
-    after = apply_placement(
-        state, Placement(pending_tile=state.pending_tiles[0], tile_position=TilePosition(0, 1), rotation=0)
-    )
+    after = apply_placement(state, first_legal(state, state.pending_tiles[0]))
 
     assert sorted(all_tile_ids(after)) == list(range(65))
 
@@ -163,7 +165,7 @@ def test_placement_leaves_the_old_state_unchanged():
     state = with_pending(GameState.initiate_game(seed=42), player=1)
     before = (state.machines, state.pending_tiles)
 
-    apply_placement(state, Placement(pending_tile=state.pending_tiles[0], tile_position=TilePosition(0, 1), rotation=0))
+    apply_placement(state, first_legal(state, state.pending_tiles[0]))
 
     assert (state.machines, state.pending_tiles) == before
 

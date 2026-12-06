@@ -43,25 +43,39 @@ class MecaSwap:
         if self.meca_tile.tile.type != TileTypes.meca_botanist:
             raise ValueError("Only Meca Botanist tiles can be swapped!")
 
+@dataclass(frozen=True)
+class Removal:
+    pending_tile: PendingTile
 
-def is_over(game_state: GameState) -> bool:
-    """Check if the game is over based on the current game state."""
-    return len(game_state.draw_stack) == 0 and len(game_state.arrival_area) == 0 and len(game_state.pending_tiles) == 0
+@dataclass(frozen=True)
+class ScoreBoard:
+    player_1_score: int
+    player_2_score: int
+    player_1_tile_count: int
+    player_2_tile_count: int
 
-def release_unlinked_tiles(state: GameState, column:Column)-> tuple[GameState, Column]:
-    new_state = state
-    new_column = column
-    for player, existing_tile in enumerate(column.players_tiles):
-        if existing_tile is None:
-            continue
-        if existing_tile.type != column.top_central_tile.type and existing_tile.color != column.top_central_tile.color:
-            # something gets released
-            logger.debug(f"{existing_tile.color.value} {existing_tile.type.value} released from column {column.id} to player {player+1}")
-            new_state = new_state.update_pending_tiles(released_tile=existing_tile, player_id=(player+1))
-            new_column = new_column.update_player_tile(player_id=(player+1), new_player_tile=None)
+    def __post_init__(self):
+        if self.player_1_score < 0 or self.player_2_score < 0:
+            raise ValueError("Scores can not be negative!")
+        if self.player_1_tile_count > 67 or self.player_2_tile_count > 67:
+            raise ValueError("We can not have more than 67 tiles per player")
 
-    return new_state, new_column
+    @property
+    def winner(self) -> PlayerID | None:
+        if self.player_1_score > self.player_2_score:
+            return 1
+        elif self.player_2_score > self.player_1_score:
+            return 2
+        elif self.player_2_score == self.player_1_score:
+            if self.player_1_tile_count > self.player_2_tile_count:
+                return 1
+            elif self.player_1_tile_count < self.player_2_tile_count:
+                return 2
 
+        return None
+
+
+# -------- permissions ------
 def legal_actions(state: GameState) -> list[Action]:
     """Return the legal actions for the given game state."""
     actions = []
@@ -138,6 +152,26 @@ def legal_positions(machine:Machine) -> set[TilePosition]:
 
     return allowed_positions
 
+def legal_placements(state: GameState) -> list[Placement]:
+    """Every way to put a pending (non-Meca) tile into its owner's machine."""
+    placements = []
+
+    for pending in state.pending_tiles:
+        if pending.tile.type == TileTypes.meca_botanist:
+            continue  # Mecas are swapped, never placed
+        machine = state.machines[pending.player_id - 1]
+
+        for position in legal_positions(machine):
+            for rotation in RotationDegrees:
+                placed = PlacedTile(tile=pending.tile, rotation=rotation)
+                if not tile_fits(machine, position, placed):
+                    continue 
+                new_machine = machine.with_tile(position=position, tile=pending.tile, rotation=rotation)
+                if not network_is_open(new_machine):
+                    continue
+                placements.append(Placement(pending_tile=pending, tile_position=position, rotation=rotation))
+    return placements
+
 def apply_placement(state:GameState, placement:Placement) -> GameState:
     """Place one pending tile into its owner's machine and return the new state."""
     pending = placement.pending_tile
@@ -206,30 +240,18 @@ def apply_swap(state:GameState, swap_move: MecaSwap)->GameState:
                    board = new_board,
                    pending_tiles = new_pending_tiles)
 
-def legal_placements(state: GameState) -> list[Placement]:
-    """Every way to put a pending (non-Meca) tile into its owner's machine."""
-    placements = []
-    for pending in state.pending_tiles:
-        if pending.tile.type == TileTypes.meca_botanist:
-            continue  # Mecas are swapped, never placed
-        machine = state.machines[pending.player_id - 1]
-        for position in legal_positions(machine):
-            for rotation in RotationDegrees:
-                placements.append(Placement(pending_tile=pending, tile_position=position, rotation=rotation))
-    return placements
-
 def legal_moves(state:GameState) -> list[Action | Placement | MecaSwap]:
 
     possible_moves = []
     if state.pending_tiles: #pending tiles is priority
         possible_moves.extend(legal_swaps(state))
         possible_moves.extend(legal_placements(state))
+        possible_moves.extend(legal_removals(state))
         return possible_moves
     if state.arrival_area: #then arrival area tiles (normal flow of the game)
         possible_moves.extend(legal_actions(state))
 
     return possible_moves
-
 
 def apply_move(state:GameState, move:Action | Placement | MecaSwap)-> GameState:
     if isinstance(move, Action):
@@ -238,39 +260,96 @@ def apply_move(state:GameState, move:Action | Placement | MecaSwap)-> GameState:
         new_state = apply_placement(state=state, placement=move)
     elif isinstance(move, MecaSwap):
         new_state = apply_swap(state=state, swap_move=move)
+    elif isinstance(move, Removal):
+        new_state = apply_removal(state=state, removal=move)
     else:
         raise TypeError(f"unknown move: {move}")
     
     return new_state
 
-@dataclass(frozen=True)
-class ScoreBoard:
-    player_1_score: int
-    player_2_score: int
-    player_1_tile_count: int
-    player_2_tile_count: int
+def legal_removals(state:GameState) -> list[Removal]:
 
-    def __post_init__(self):
-        if self.player_1_score < 0 or self.player_2_score < 0:
-            raise ValueError("Scores can not be negative!")
-        if self.player_1_tile_count > 67 or self.player_2_tile_count > 67:
-            raise ValueError("We can not have more than 67 tiles per player")
+    placeable = {placement.pending_tile for placement in legal_placements(state)}
+    removals = []
+    for pending in state.pending_tiles:
+        if pending.tile.type == TileTypes.meca_botanist:
+            continue
+        if pending not in placeable:
+            removals.append(Removal(pending_tile=pending))
 
-    @property
-    def winner(self) -> PlayerID | None:
-        if self.player_1_score > self.player_2_score:
-            return 1
-        elif self.player_2_score > self.player_1_score:
-            return 2
-        elif self.player_2_score == self.player_1_score:
-            if self.player_1_tile_count > self.player_2_tile_count:
-                return 1
-            elif self.player_1_tile_count < self.player_2_tile_count:
-                return 2
+    return removals
 
-        return None
+def apply_removal(state:GameState, removal:Removal)-> GameState:
+    if removal not in legal_removals(state):
+        raise ValueError("This tile can still be placed, it can not be removed!")
+    pending = removal.pending_tile
+    new_pending = tuple(p for p in state.pending_tiles if p != pending)
+    logger.debug(f"{pending.tile.color.value} {pending.tile.type.value} can not be placed by player {pending.player_id}, removed from the game")
+    return replace(state,
+                   pending_tiles=new_pending,
+                   removed_tiles=state.removed_tiles + (pending.tile,))
 
 
+# -------- rules -------
+def is_over(game_state: GameState) -> bool:
+    """Check if the game is over based on the current game state."""
+    return len(game_state.draw_stack) == 0 and len(game_state.arrival_area) == 0 and len(game_state.pending_tiles) == 0
+
+def release_unlinked_tiles(state: GameState, column:Column)-> tuple[GameState, Column]:
+    new_state = state
+    new_column = column
+    for player, existing_tile in enumerate(column.players_tiles):
+        if existing_tile is None:
+            continue
+        if existing_tile.type != column.top_central_tile.type and existing_tile.color != column.top_central_tile.color:
+            # something gets released
+            logger.debug(f"{existing_tile.color.value} {existing_tile.type.value} released from column {column.id} to player {player+1}")
+            new_state = new_state.update_pending_tiles(released_tile=existing_tile, player_id=(player+1))
+            new_column = new_column.update_player_tile(player_id=(player+1), new_player_tile=None)
+
+    return new_state, new_column
+
+def tile_fits(machine:Machine, position:TilePosition, placed:PlacedTile)-> bool:
+    """Rule 2: wherever the new tile touches a neighbour, both have a pipe on that edge, or neither does."""
+    
+    for side in Side:
+        dx, dy = NEIGHBOUR_OFFSETS[side]
+        neighbour_position = TilePosition(position.x + dx, position.y + dy)
+        if neighbour_position not in machine.tiles:
+            continue
+
+        neighbour_tile = machine.tiles[neighbour_position]
+        if isinstance(neighbour_tile, SourceTile):
+            neighbour_pipes = {neighbour_tile.open_side}
+        else:
+            neighbour_pipes = neighbour_tile.rotated_open_sides
+
+        my_pipe = side in placed.rotated_open_sides
+        their_pipe = (side + 2) % 4 in neighbour_pipes
+        if my_pipe != their_pipe:
+            return False # one pipe meets a solid side: blocked
+
+    return True
+
+def network_is_open(machine:Machine) -> bool:
+    """Rule 3: the network connected to the Source still has a pipe pointing at an empty space."""
+
+    for position in connected_positions(machine):
+        tile = machine.tiles[position]
+        if isinstance(tile, SourceTile):
+            pipes = {tile.open_side}
+        else:
+            pipes = tile.rotated_open_sides
+
+        for side in pipes:
+            dx, dy = NEIGHBOUR_OFFSETS[side]
+            if TilePosition(position.x + dx, position.y + dy) not in machine.tiles:
+                return True # there is an open end
+
+    return False 
+
+
+# ------ scoring -------
 def connected_positions(machine:Machine)-> set[TilePosition]:
     
     # get all the machine positions and tiles
@@ -302,7 +381,6 @@ def connected_positions(machine:Machine)-> set[TilePosition]:
                     to_visit.append(neighbour_tile)
 
     return reached
-
 
 def calculate_score(machine:Machine)->int:
 
@@ -358,8 +436,6 @@ def calculate_score(machine:Machine)->int:
     logger.debug(f"Player {machine.player_id}: {len(connected_tiles)} connected tiles, "
                  f"flowers {flower_score}, colour groups {colour_score}")
     return flower_score + colour_score
-
-
 
 def write_scores(state:GameState) -> ScoreBoard:
 
