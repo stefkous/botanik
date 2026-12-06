@@ -128,18 +128,20 @@ def outcomes_section(rows: list[dict[str, str]]) -> list[str]:
 
 
 def tiles_section(rows: list[dict[str, str]]) -> list[str]:
-    """Average tiles per machine: placed, connected, disconnected; removed per game."""
+    """Average tiles per machine (placed, connected, disconnected), and total removals."""
+    removed = sum(int(row["removed"]) for row in rows)
     return [
         "## Tiles (mean per machine)",
         "",
-        "| In machine | Connected to Source | Disconnected | Removed (per game) |",
-        "| ---: | ---: | ---: | ---: |",
+        "| In machine | Connected to Source | Disconnected |",
+        "| ---: | ---: | ---: |",
         (
             f"| {statistics.mean(machine_values(rows, 'machine_tiles')):.1f} "
             f"| {statistics.mean(machine_values(rows, 'connected_tiles')):.1f} "
-            f"| {statistics.mean(machine_values(rows, 'disconnected')):.1f} "
-            f"| {statistics.mean(int(row['removed']) for row in rows):.2f} |"
+            f"| {statistics.mean(machine_values(rows, 'disconnected')):.1f} |"
         ),
+        "",
+        f"Removed tiles: {removed:,} in {len(rows):,} games.",
         "",
     ]
 

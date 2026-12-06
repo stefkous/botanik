@@ -35,6 +35,8 @@ First-player win rate among decisive games only: 51.3% (95% CI 46.9% to 55.8%) (
 
 ## Tiles (mean per machine)
 
-| In machine | Connected to Source | Disconnected | Removed (per game) |
-| ---: | ---: | ---: | ---: |
-| 5.3 | 0.4 | 4.9 | 0.00 |
+| In machine | Connected to Source | Disconnected |
+| ---: | ---: | ---: |
+| 5.3 | 0.4 | 4.9 |
+
+Removed tiles: 0 in 1,000 games.
