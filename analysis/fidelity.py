@@ -1,7 +1,7 @@
 import argparse
 import logging
 import statistics
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import matplotlib
 from matplotlib.figure import Figure
@@ -19,17 +19,31 @@ SLIDE_METRICS = ("Machines scoring 0 (%)", "Draw rate (%)", "Mean score per mach
 
 @dataclass(frozen=True)
 class Layout:
-    """How a fidelity chart is drawn: panel grid, figure size in inches, fonts, panel spacing."""
+    """How a fidelity chart is drawn: panel grid, figure size in inches, fonts, panel spacing.
+
+    `bar_labels` replaces the two version labels; `value_formats` overrides how a metric's
+    values are written, e.g. "{:.2f} points".
+    """
 
     rows: int
     columns: int
     size: tuple[float, float]
     font: int
     gap: float = 0.02  # matplotlib's default space between panels, as a fraction of the figure
+    bar_labels: tuple[str, str] | None = None
+    value_formats: dict[str, str] = field(default_factory=dict)
 
 
 REPORT = Layout(rows=2, columns=3, size=(12, 6.5), font=12)
-SLIDE = Layout(rows=1, columns=3, size=(16, 9), font=26, gap=0.08)
+SLIDE = Layout(
+    rows=1,
+    columns=3,
+    size=(16, 9),
+    font=26,
+    gap=0.08,
+    bar_labels=("adjacent only", "full pipe rules"),
+    value_formats={"Mean score per machine": "{:.2f} points"},
+)
 
 
 def metrics(rows: list[dict[str, str]]) -> dict[str, float]:
@@ -56,6 +70,12 @@ def is_percentage(name: str) -> bool:
 def number(name: str, value: float) -> str:
     """A metric value as text: one decimal for shares, three significant figures otherwise."""
     return f"{value:.1f}" if is_percentage(name) else f"{value:.3g}"
+
+
+def value_text(name: str, value: float, layout: Layout) -> str:
+    """A bar's value label, using the layout's own format for this metric if it has one."""
+    value_format = layout.value_formats.get(name)
+    return value_format.format(value) if value_format else number(name, value)
 
 
 def y_limit(name: str, pair: list[float], games: int) -> float:
@@ -98,10 +118,12 @@ def fidelity_chart(
     panels = figure.subplots(layout.rows, layout.columns, squeeze=False)
     for axes, (name, old_value) in zip(panels.flat, old_values.items()):
         pair = [old_value, new_values[name]]
-        axes.bar([old, new], pair, width=0.6, color=[OLD_VERSION, SERIES])
+        axes.bar(
+            list(layout.bar_labels or (old, new)), pair, width=0.6, color=[OLD_VERSION, SERIES]
+        )
         for x, value in enumerate(pair):
             axes.annotate(
-                number(name, value),
+                value_text(name, value, layout),
                 (x, value),
                 xytext=(0, 4),
                 textcoords="offset points",
