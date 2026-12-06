@@ -1,11 +1,12 @@
-import typing
+import logging
+logger = logging.getLogger(__name__)
 
 from botanik.board import Board, Column
 from botanik.config import DestinationTypes, ColumnIDs, NEIGHBOUR_OFFSETS, PlayerID, RotationDegrees, Side, TileTypes
 from botanik.game_state import GameState
 from dataclasses import dataclass, replace
 
-from botanik.machine import SOURCE_POSITION, Machine, TilePosition
+from botanik.machine import SOURCE_POSITION, Machine, PlacedTile, TilePosition
 from botanik.tile import SourceTile, Tile
 from botanik.game_state import PendingTile
 
@@ -244,8 +245,19 @@ class ScoreBoard:
             raise ValueError("We can not have more than 67 tiles per player")
 
     @property
-    def winner(self):
-        pass
+    def winner(self) -> PlayerID | None:
+        if self.player_1_score > self.player_2_score:
+            return 1
+        elif self.player_2_score > self.player_1_score:
+            return 2
+        elif self.player_2_score == self.player_1_score:
+            if self.player_1_tile_count > self.player_2_tile_count:
+                return 1
+            elif self.player_1_tile_count < self.player_2_tile_count:
+                return 2
+
+        logger.info("There was no winner in this round!")
+        return None
 
 
 def connected_positions(machine:Machine)-> set[TilePosition]:
@@ -281,6 +293,82 @@ def connected_positions(machine:Machine)-> set[TilePosition]:
     return reached
 
 
-def score(state:GameState)->int:
-    pass
+def calculate_score(machine:Machine)->int:
+
+    # Score
+    flower_score = 0
+    colour_score = 0
+
+    # Get the reached tiles
+    connected_tiles = connected_positions(machine)
+    # remove the source tile from the check
+    connected_tiles = connected_tiles - {SOURCE_POSITION}
+
+    # for starters get all the floewers:
+    for position in connected_tiles:
+        tile_in_position = machine.tiles[position]
+        # get the flowers
+        flowers_in_tile = tile_in_position.tile.flowers
+        if tile_in_position.tile.type == TileTypes.plant or tile_in_position.tile.type == TileTypes.vegetable:
+            # check the immediate tile
+            (open_side,) = tile_in_position.rotated_open_sides
+            # get the offset
+            dx, dy = NEIGHBOUR_OFFSETS[open_side]
+            next_tile_position = TilePosition(position.x + dx, position.y + dy)
+            if next_tile_position == SOURCE_POSITION:
+                continue
+            else:
+                if machine.tiles[next_tile_position].tile.color != tile_in_position.tile.color:
+                    flowers_in_tile = 0
+        
+        flower_score += flowers_in_tile
+
+    colour_groups = set()
+
+    for start in connected_tiles:
+        if start in colour_groups:
+            continue
+        colour = machine.tiles[start].tile.color
+        group = {start}
+        to_visit = [start]
+
+        while to_visit:
+            position = to_visit.pop()
+            for dx, dy in NEIGHBOUR_OFFSETS.values():
+                neighbour_tile = TilePosition(position.x + dx, position.y + dy)
+                if neighbour_tile in connected_tiles and neighbour_tile not in group and machine.tiles[neighbour_tile].tile.color == colour:
+                    group.add(neighbour_tile)
+                    to_visit.append(neighbour_tile)
+
+        colour_groups |= group
+        if len(group) >= 3:
+            colour_score += len(group)
+
+    return flower_score + colour_score
+
+
+
+def write_scores(state:GameState) -> ScoreBoard:
+
+    for machine in state.machines:
+        # get the score
+        machine_score = calculate_score(machine)
+        machine_tiles = connected_positions(machine)
+        player_id = machine.player_id
+        if player_id == 1:
+            player_1_score = machine_score
+            player_1_tile_count = len(machine_tiles) - 1
+        else:
+            player_2_score = machine_score
+            player_2_tile_count = len(machine_tiles) - 1
+
+    scoreboard = ScoreBoard(player_1_score=player_1_score,
+                            player_1_tile_count = player_1_tile_count,
+                            player_2_score = player_2_score,
+                            player_2_tile_count = player_2_tile_count)
+
+    return scoreboard
+        
+
+
 
