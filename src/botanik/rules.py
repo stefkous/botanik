@@ -43,7 +43,6 @@ class MecaSwap:
 
 def is_over(game_state: GameState) -> bool:
     """Check if the game is over based on the current game state."""
-    # The game is over if there are no tiles left in the draw stack and the arrival area is empty
     return len(game_state.draw_stack) == 0 and len(game_state.arrival_area) == 0 and len(game_state.pending_tiles) == 0
 
 def release_unlinked_tiles(state: GameState, column:Column)-> tuple[GameState, Column]:
@@ -142,15 +141,12 @@ def apply_placement(state:GameState, placement:Placement) -> GameState:
     """Place one pending tile into its owner's machine and return the new state."""
     pending = placement.pending_tile
 
-    # tile must be pending and the space must be allowed
-    if pending not in state.pending_tiles:
-        raise ValueError(f"{pending} is not waiting to be placed")
+    if placement not in legal_placements(state):
+        raise ValueError("This is not a legal placement!")
     
     # get the machine of the player 
     machine = state.machines[pending.player_id-1]
-    if placement.tile_position not in legal_positions(machine):
-        raise ValueError(f"{placement.tile_position} is not an allowed position")
-    
+
     new_machine = machine.with_tile(
         position = placement.tile_position,
         tile=pending.tile,
@@ -168,8 +164,6 @@ def legal_swaps(state:GameState) -> list[MecaSwap]:
     allowed_swaps = []
     for pending_tile in state.pending_tiles:
         if pending_tile.tile.type == TileTypes.meca_botanist:
-            allowed_swaps = []
-
             # get all the central tiles
             for column in state.board.columns:
                 top_tile = column.top_central_tile
@@ -229,7 +223,17 @@ def legal_moves(state:GameState) -> list[Action | Placement | MecaSwap]:
     return possible_moves
 
 
-
+def apply_move(state:GameState, move:Action | Placement | MecaSwap)-> GameState:
+    if isinstance(move, Action):
+        new_state = apply_action(state=state, action=move)
+    elif isinstance(move, Placement):
+        new_state = apply_placement(state=state, placement=move)
+    elif isinstance(move, MecaSwap):
+        new_state = apply_swap(state=state, swap_move=move)
+    else:
+        raise TypeError(f"unknown move: {move}")
+    
+    return new_state
 
 
 
