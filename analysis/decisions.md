@@ -22,3 +22,26 @@ Deliberate choices behind the random-play experiment, signed off before the code
 | 16 | The fidelity comparison uses the first-player win rate among decisive games | The all-games share rose from 24.8% to 38.6% only because draws fell; the second player rose too. Decisive games answer the first-player question. |
 | 17 | In the fidelity charts, every % panel uses a 0–100 axis, and the removed-tiles panel is scaled to all games | Equal heights mean equal shares, and 1 removal in 1,000 games looks as rare as it is. |
 | 18 | The slide chart (`fidelity_slide.png`) shows 3 panels with plain labels ("adjacent only", "full pipe rules") and mean scores in points; the six-panel `fidelity.png` keeps the tags | An audience doesn't know the tags. The report chart stays exact for `fidelity.md`. |
+
+## Strategy tournament
+
+Signed off on 6 December 2026, before the agents were written.
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 19 | Greedy scores a move as (my score − opponent's score) straight after it. After a central play or a Meca swap, the tiles it releases (both players') are first placed greedily, each by its owner | Points only move when a tile lands in a machine, so a literal "right after" would score every arrival-area play the same and greedy would pick at random |
+| 20 | The tournament CSV is the `columns.py` schema with `p1_agent` and `p2_agent` in front; `columns.py` is unchanged | One file for all pairings, and the random-play runs keep their schema |
+| 21 | "Best agent" = highest average win rate against the other 4 agents, self-play left out. "Luck or skill?" reports its win rate against random | One agent, chosen on how it does against everyone, not only against random |
+| 22 | Rule-based: play on my own side when I can; otherwise a central play that releases none of my tiles; put released tiles where they connect to the Source; Meca swap and ties at random | Three simple preferences, easy to explain on a slide |
+| 23 | Gardener A2: a "flower tile" has flowers > 0, most flowers first. It goes on my side; if no flower tile can, the tile that best matches my colours goes on my side. A central play is the fallback | How Steph plays |
+| 24 | "My colours" = colour counts over my machine tiles plus my side tiles; the highest counts are my target colours | Used by A2 and A4 |
+| 25 | Gardener A5 (last 3 rounds, 18–20) overrides A2–A4 | Tiles left on my side at the end score nothing |
+| 26 | Gardener A6 = prefer the move that leaves fewer central pile tops in the opponent's most common machine colour | Makes it harder for the opponent to get tiles in their colours |
+| 27 | A "gap" is an empty spot where a tile reconnects machine tiles that are cut off from the Source | Used by B1 and C2 |
+| 28 | Gardener B order: B1 > B2 > B3, then "connected to the Source" as a tie-break, then B4, then random | Steph places next to the same colour before the pipe connects, on purpose |
+| 29 | Gardener C1: if several pile tops have flowers, take the one with the most | |
+| 30 | Monte Carlo uses N = 4 rollouts per move, with 100 games per Monte Carlo pairing (50 seeds × 2 seats). Every other pairing gets 200 games (100 seeds × 2 seats) | Keeps the whole tournament under about 30 minutes on 10 cores (about 6.5 s per rollout per Monte Carlo game). N = 2 was too noisy, and N = 8 left only 50 games |
+| 31 | Self-play uses twice as many seeds, one game each, and the grid's diagonal shows the first player's win rate | With the seats swapped, the same agent replays the identical game |
+| 32 | With two pending tiles of its own, the gardener handles them oldest first | The rules don't set an order |
+| 33 | Gardener B1 "matching colour" = the gap-filling tile sits next to at least one tile of its own colour | |
+| 34 | Gardener C3 colour groups count all machine tiles, connected to the Source or not | |
