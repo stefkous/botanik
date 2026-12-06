@@ -56,6 +56,7 @@ def release_unlinked_tiles(state: GameState, column:Column)-> tuple[GameState, C
             continue
         if existing_tile.type != column.top_central_tile.type and existing_tile.color != column.top_central_tile.color:
             # something gets released
+            logger.debug(f"{existing_tile.color.value} {existing_tile.type.value} released from column {column.id} to player {player+1}")
             new_state = new_state.update_pending_tiles(released_tile=existing_tile, player_id=(player+1))
             new_column = new_column.update_player_tile(player_id=(player+1), new_player_tile=None)
 
@@ -103,6 +104,9 @@ def apply_action(state: GameState, action: Action) -> GameState:
     if action not in allowed_actions:
         raise ValueError("This is not a legal action for this point of the game")
 
+    where = "their side of" if action.kind == DestinationTypes.player_side else "the central pile of"
+    logger.debug(f"Player {whose_turn} plays {action.tile.color.value} {action.tile.type.value} on {where} column {action.column_id}")
+
     # recretae the arrival area, after removing the new tile
     new_arrival_area = tuple(tile for tile in state.arrival_area if tile != action.tile)
 
@@ -116,6 +120,7 @@ def apply_action(state: GameState, action: Action) -> GameState:
         new_state, new_column = release_unlinked_tiles(state=state, column=new_column)
 
     new_board = Board(columns=tuple(new_column if col.id == new_column.id else col for col in state.board.columns))
+
     return replace(new_state, 
                    board=new_board,
                    arrival_area = new_arrival_area)
@@ -151,6 +156,9 @@ def apply_placement(state:GameState, placement:Placement) -> GameState:
     new_machines = tuple(new_machine if i == (pending.player_id -1) else m for i, m in enumerate(state.machines))
     new_pending = tuple(p for p in state.pending_tiles if p != pending)
 
+    position = placement.tile_position
+    logger.debug(f"Player {pending.player_id} places {pending.tile.color.value} {pending.tile.type.value} "
+                f"at ({position.x}, {position.y}), rotation {placement.rotation * 90}")
     return replace(state,
                    machines=new_machines,
                    pending_tiles=new_pending)
@@ -188,6 +196,10 @@ def apply_swap(state:GameState, swap_move: MecaSwap)->GameState:
     new_pending_tiles = tuple(p for p in new_state.pending_tiles if p != swap_move.meca_tile)
     # add the new tile to pending
     new_pending_tiles = new_pending_tiles + (PendingTile(tile = column.top_central_tile, player_id=swap_move.meca_tile.player_id),)
+
+    meca, taken = swap_move.meca_tile.tile, column.top_central_tile
+    logger.debug(f"Player {swap_move.meca_tile.player_id} swaps {meca.color.value} Meca-Botanist "
+                f"for {taken.color.value} {taken.type.value} from column {column.id}")
 
     
     return replace(new_state,
@@ -256,7 +268,6 @@ class ScoreBoard:
             elif self.player_1_tile_count < self.player_2_tile_count:
                 return 2
 
-        logger.info("There was no winner in this round!")
         return None
 
 
@@ -344,6 +355,8 @@ def calculate_score(machine:Machine)->int:
         if len(group) >= 3:
             colour_score += len(group)
 
+    logger.debug(f"Player {machine.player_id}: {len(connected_tiles)} connected tiles, "
+                 f"flowers {flower_score}, colour groups {colour_score}")
     return flower_score + colour_score
 
 
@@ -367,6 +380,12 @@ def write_scores(state:GameState) -> ScoreBoard:
                             player_2_score = player_2_score,
                             player_2_tile_count = player_2_tile_count)
 
+    if scoreboard.winner is None:
+        result = "draw"
+    else:
+        result = f"player {scoreboard.winner} wins"
+    logger.info(f"Final: player 1 scores {player_1_score} ({player_1_tile_count} tiles), "
+                f"player 2 scores {player_2_score} ({player_2_tile_count} tiles), {result}")
     return scoreboard
         
 

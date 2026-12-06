@@ -1,20 +1,13 @@
 from dataclasses import dataclass, replace
 import random
+import logging
 
 from botanik.board import Board, Column
 from botanik.config import PlayerID
 from botanik.machine import Machine
-from botanik.tile import AllTiles, Tile
+from botanik.tile import AllTiles, Tile, PendingTile
 
-@dataclass(frozen=True)
-class PendingTile:
-    tile: Tile
-    player_id: PlayerID
-
-    def __post_init__(self):
-        if self.player_id not in [1, 2]:
-            raise ValueError(f"player_id must be 1 or 2, got {self.player_id}")
-
+logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class GameState:
@@ -60,6 +53,7 @@ class GameState:
             Machine.new(player_id=2)
         )
 
+        logger.info(f"New game with seed {seed}, {round_starter} starts")
         return cls(
             draw_stack=shuffled_tiles,
             board=board,
@@ -88,6 +82,10 @@ class GameState:
         if current_round > 1:
             # alternate the round starter
             current_starter = 2 if self.round_starter == 1 else 1
+
+        arrival = ", ".join(f"{tile.color.value} {tile.type.value}" for tile in arrival_area)
+        logger.info(f"Round {current_round}, starter player {current_starter}, arrival area: {arrival}")
+        
         return replace(self, 
                        draw_stack=draw_stack, 
                        round=current_round, 

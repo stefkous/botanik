@@ -25,6 +25,17 @@ class Tile:
         return type_mapping[self.type].sides
 
 @dataclass(frozen=True)
+class PendingTile:
+    tile: Tile
+    player_id: PlayerID
+
+    def __post_init__(self):
+        if self.player_id not in [1, 2]:
+            raise ValueError(f"player_id must be 1 or 2, got {self.player_id}")
+
+
+
+@dataclass(frozen=True)
 class AllTiles:
     tiles: list[Tile]
 
