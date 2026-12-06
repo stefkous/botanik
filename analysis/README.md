@@ -16,7 +16,8 @@ poetry run python -m analysis.experiment rules-v1
 - Same label + same engine = same results: every game is seeded.
 - Rerun a label only on its own engine version: rules-v1 results came from the tag `sim-rules-v1`.
 
-To compare two runs (writes `results/fidelity.md` and `results/fidelity.png`):
+To compare two runs (writes `results/fidelity.md`, the six-panel `results/fidelity.png`, and a
+three-panel `results/fidelity_slide.png` for the talk):
 
 ```sh
 poetry run python -m analysis.fidelity rules-v1 rules-v2

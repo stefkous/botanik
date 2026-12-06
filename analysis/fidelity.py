@@ -1,9 +1,11 @@
 import argparse
 import logging
 import statistics
+from dataclasses import dataclass
 
 import matplotlib
 from matplotlib.figure import Figure
+from matplotlib.layout_engine import ConstrainedLayoutEngine
 
 from analysis.charts import MUTED, SERIES, STYLE, TEXT
 from analysis.experiment import RESULTS_DIR
@@ -12,6 +14,22 @@ from analysis.summary import load_rows, machine_values, outcome_counts
 logger = logging.getLogger(__name__)
 
 OLD_VERSION = "#b4b4b4"
+SLIDE_METRICS = ("Machines scoring 0 (%)", "Draw rate (%)", "Mean score per machine")
+
+
+@dataclass(frozen=True)
+class Layout:
+    """How a fidelity chart is drawn: panel grid, figure size in inches, fonts, panel spacing."""
+
+    rows: int
+    columns: int
+    size: tuple[float, float]
+    font: int
+    gap: float = 0.02  # matplotlib's default space between panels, as a fraction of the figure
+
+
+REPORT = Layout(rows=2, columns=3, size=(12, 6.5), font=12)
+SLIDE = Layout(rows=1, columns=3, size=(16, 9), font=26, gap=0.08)
 
 
 def metrics(rows: list[dict[str, str]]) -> dict[str, float]:
@@ -64,12 +82,20 @@ def comparison_table(
 
 
 def fidelity_chart(
-    old: str, new: str, old_values: dict[str, float], new_values: dict[str, float], games: int
+    old: str,
+    new: str,
+    old_values: dict[str, float],
+    new_values: dict[str, float],
+    games: int,
+    layout: Layout,
 ) -> Figure:
-    """Small multiples: one panel per metric, old version beside new."""
-    figure = Figure(figsize=(12, 6.5), dpi=150, layout="constrained")
-    figure.suptitle("Model fidelity changes the answer", x=0.01, ha="left", fontsize=18)
-    panels = figure.subplots(2, 3)
+    """Small multiples: one panel per metric in `old_values`, old version beside new."""
+    engine = ConstrainedLayoutEngine(wspace=layout.gap)
+    figure = Figure(figsize=layout.size, dpi=150, layout=engine)
+    figure.suptitle(
+        "Model fidelity changes the answer", x=0.01, ha="left", fontsize=layout.font * 1.5
+    )
+    panels = figure.subplots(layout.rows, layout.columns, squeeze=False)
     for axes, (name, old_value) in zip(panels.flat, old_values.items()):
         pair = [old_value, new_values[name]]
         axes.bar([old, new], pair, width=0.6, color=[OLD_VERSION, SERIES])
@@ -81,9 +107,10 @@ def fidelity_chart(
                 textcoords="offset points",
                 ha="center",
                 color=TEXT,
-                fontsize=12,
+                fontsize=layout.font,
             )
-        axes.set_title(name, loc="left", fontsize=12)
+        axes.set_title(name, loc="left", fontsize=layout.font)
+        axes.tick_params(axis="x", labelsize=layout.font - 2)
         # Shares sit on 0-100 and totals on all games, so bar heights are honest
         axes.set_ylim(0, y_limit(name, pair, games))
         axes.set_yticks([])
@@ -93,7 +120,7 @@ def fidelity_chart(
 
 
 def main() -> None:
-    """Compare two experiments and write fidelity.md and fidelity.png."""
+    """Compare two experiments: write fidelity.md, fidelity.png and fidelity_slide.png."""
     parser = argparse.ArgumentParser(description="Compare two experiment labels")
     parser.add_argument("old", help="e.g. rules-v1")
     parser.add_argument("new", help="e.g. rules-v2")
@@ -117,9 +144,13 @@ def main() -> None:
     ]
     (RESULTS_DIR / "fidelity.md").write_text("\n".join(lines))
     with matplotlib.rc_context(STYLE):
-        chart = fidelity_chart(args.old, args.new, old_values, new_values, len(old_rows))
-        chart.savefig(RESULTS_DIR / "fidelity.png")
-    logger.info("Wrote fidelity.md and fidelity.png in %s", RESULTS_DIR)
+        games = len(old_rows)
+        report = fidelity_chart(args.old, args.new, old_values, new_values, games, REPORT)
+        report.savefig(RESULTS_DIR / "fidelity.png")
+        slide_old = {name: old_values[name] for name in SLIDE_METRICS}
+        slide = fidelity_chart(args.old, args.new, slide_old, new_values, games, SLIDE)
+        slide.savefig(RESULTS_DIR / "fidelity_slide.png")
+    logger.info("Wrote fidelity.md, fidelity.png and fidelity_slide.png in %s", RESULTS_DIR)
 
 
 if __name__ == "__main__":
