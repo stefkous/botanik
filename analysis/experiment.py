@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 from analysis.charts import draw_charts
+from analysis.columns import COLUMNS, PLAYER_FIELDS, player_column
 from analysis.summary import write_summary
 from sim.agents import random_agents
 from sim.runner import GameResult, play_game
@@ -12,11 +13,6 @@ from sim.runner import GameResult, play_game
 logger = logging.getLogger(__name__)
 
 RESULTS_DIR = Path(__file__).parent / "results"
-PLAYER_FIELDS = ("score", "machine_tiles", "connected_tiles", "disconnected")
-COLUMNS = [
-    "seed", "first_player", "winner", "removed",
-    *[f"p{player_id}_{name}" for player_id in (1, 2) for name in PLAYER_FIELDS],
-]
 
 
 def to_row(result: GameResult) -> dict[str, int]:
@@ -29,7 +25,7 @@ def to_row(result: GameResult) -> dict[str, int]:
     }
     for player_id, player in enumerate(result.players, start=1):
         for name in PLAYER_FIELDS:
-            row[f"p{player_id}_{name}"] = getattr(player, name)
+            row[player_column(player_id, name)] = getattr(player, name)
     return row
 
 

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 
 from botanik.config import PlayerID
 from botanik.game_state import GameState
-from botanik.rules import MecaSwap, apply_move, legal_moves, write_scores
+from botanik.machine import Machine
+from botanik.rules import Action, MecaSwap, apply_move, legal_moves, write_scores
 from sim.agents import Agent, Move
 
 logger = logging.getLogger(__name__)
@@ -42,8 +43,10 @@ def move_owner(move: Move) -> PlayerID:
     """The player a pending-tile move belongs to."""
     if isinstance(move, MecaSwap):
         return move.meca_tile.player_id
-    # Placement, and Removal from rules-v2 onwards: both carry the pending tile
-    return move.pending_tile.player_id  # pyright: ignore[reportAttributeAccessIssue]
+    if isinstance(move, Action):
+        raise TypeError("legal_moves never offers an Action while tiles are pending")
+    # Placement here; Removal (rules-v2) also carries pending_tile, so it needs no branch
+    return move.pending_tile.player_id
 
 
 def deciding_player(state: GameState, moves: list[Move]) -> tuple[PlayerID, list[Move]]:
@@ -54,36 +57,32 @@ def deciding_player(state: GameState, moves: list[Move]) -> tuple[PlayerID, list
     return player, [move for move in moves if move_owner(move) == player]
 
 
+def stuck(state: GameState, reason: str) -> EngineStuckError:
+    """An EngineStuckError that says where the game got stuck."""
+    return EngineStuckError(f"Seed {state.seed}, round {state.round}: {reason}")
+
+
 def play_out(state: GameState, agents: dict[PlayerID, Agent]) -> GameState:
     """Play from `state` until the game is over and return the final state."""
     while True:
         moves = legal_moves(state)
         if not moves:
             if state.pending_tiles:
-                raise EngineStuckError(
-                    f"Seed {state.seed}, round {state.round}: "
-                    f"no legal moves with {len(state.pending_tiles)} pending tiles"
-                )
+                raise stuck(state, f"no legal moves with {len(state.pending_tiles)} pending tiles")
             if not state.draw_stack:
                 return state
             state = state.start_new_round()
             continue
         player, own_moves = deciding_player(state, moves)
         if not own_moves:
-            raise EngineStuckError(
-                f"Seed {state.seed}, round {state.round}: "
-                f"player {player} has a pending tile but no legal move for it"
-            )
+            raise stuck(state, f"player {player} has a pending tile but no legal move for it")
         state = apply_move(state, agents[player].choose(state, own_moves))
 
 
-def machine_result(
-    state: GameState, player_id: PlayerID, score: int, connected: int
-) -> PlayerResult:
-    """Summarise one player's machine; the Source is not counted as a tile."""
-    machine = state.machines[player_id - 1]
+def player_result(machine: Machine, score: int, connected_tiles: int) -> PlayerResult:
+    """One player's result. Tile counts leave out the Source, as ScoreBoard's do."""
     return PlayerResult(
-        score=score, machine_tiles=len(machine.tiles) - 1, connected_tiles=connected
+        score=score, machine_tiles=len(machine.tiles) - 1, connected_tiles=connected_tiles
     )
 
 
@@ -92,14 +91,15 @@ def play_game(seed: int, agents: dict[PlayerID, Agent]) -> GameResult:
     start = GameState.initiate_game(seed=seed)
     end = play_out(start, agents)
     scores = write_scores(end)
+    machine_1, machine_2 = end.machines
     result = GameResult(
         seed=seed,
         first_player=start.round_starter,
         winner=scores.winner,
         removed=len(end.removed_tiles),
         players=(
-            machine_result(end, 1, scores.player_1_score, scores.player_1_tile_count),
-            machine_result(end, 2, scores.player_2_score, scores.player_2_tile_count),
+            player_result(machine_1, scores.player_1_score, scores.player_1_tile_count),
+            player_result(machine_2, scores.player_2_score, scores.player_2_tile_count),
         ),
     )
     logger.debug("Seed %d: winner %s", seed, result.winner)

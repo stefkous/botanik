@@ -21,7 +21,12 @@ def all_tile_ids(state: GameState) -> list[int]:
     ]
     pending = [pending_tile.tile for pending_tile in state.pending_tiles]
     tiles = [
-        *state.draw_stack, *state.arrival_area, *pending, *board, *machines, *state.removed_tiles
+        *state.draw_stack,
+        *state.arrival_area,
+        *pending,
+        *board,
+        *machines,
+        *state.removed_tiles,
     ]
     return [tile.id for tile in tiles]
 

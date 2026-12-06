@@ -1,17 +1,25 @@
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.typing import RcKeyType
 
-from analysis.summary import load_rows, machine_values, outcome_counts, wilson_interval
+from analysis.summary import (
+    OUTCOME_LABELS,
+    load_rows,
+    machine_values,
+    outcome_counts,
+    wilson_interval,
+)
 
 SERIES = "#257de0"
 TEXT = "#191919"
 MUTED = "#666666"
 GRID = "#e5e5e5"
-STYLE = {
+STYLE: dict[RcKeyType, Any] = {
     "font.family": "sans-serif",
     "font.sans-serif": ["Helvetica", "Arial", "DejaVu Sans"],
     "text.color": TEXT,
@@ -39,8 +47,14 @@ def score_chart(scores: list[int], label: str) -> Figure:
     axes.bar(list(counts), list(counts.values()), width=0.8, color=SERIES)
     mean = sum(scores) / len(scores)
     axes.axvline(mean, color=MUTED, linestyle="--", linewidth=1)
-    axes.annotate(f"mean {mean:.1f}", (mean, 1), xycoords=("data", "axes fraction"),
-                  xytext=(4, -12), textcoords="offset points", color=MUTED)
+    axes.annotate(
+        f"mean {mean:.1f}",
+        (mean, 1),
+        xycoords=("data", "axes fraction"),
+        xytext=(4, -12),
+        textcoords="offset points",
+        color=MUTED,
+    )
     axes.grid(axis="y", color=GRID)
     axes.set_xlabel("Score")
     axes.set_ylabel("Machines")
@@ -50,17 +64,34 @@ def score_chart(scores: list[int], label: str) -> Figure:
 def outcome_chart(counts: dict[str, int], label: str) -> Figure:
     """Share of games won by the first player, the second player, or drawn."""
     games = sum(counts.values())
-    names = ["First player wins", "Second player wins", "Draw"]
-    shares = [counts[key] / games * 100 for key in ("first", "second", "draw")]
-    intervals = [wilson_interval(counts[key], games) for key in ("first", "second", "draw")]
-    errors = [[s - low * 100 for s, (low, _) in zip(shares, intervals)],
-              [high * 100 - s for s, (_, high) in zip(shares, intervals)]]
+    shares = [counts[key] / games * 100 for key in OUTCOME_LABELS]
+    intervals = [wilson_interval(counts[key], games) for key in OUTCOME_LABELS]
+    lows = [low * 100 for low, _ in intervals]
+    highs = [high * 100 for _, high in intervals]
+    errors = [
+        [share - low for share, low in zip(shares, lows)],
+        [high - share for share, high in zip(shares, highs)],
+    ]
 
     figure, axes = new_chart(f"Outcomes of {games:,} games, with 95% intervals ({label})")
-    axes.barh(names, shares, height=0.6, color=SERIES, xerr=errors, ecolor=MUTED, capsize=4)
-    for y, (value, (_, high)) in enumerate(zip(shares, intervals)):
-        axes.annotate(f"{value:.1f}%", (high * 100, y), xytext=(8, 0), textcoords="offset points",
-                      va="center", color=TEXT)
+    axes.barh(
+        list(OUTCOME_LABELS.values()),
+        shares,
+        height=0.6,
+        color=SERIES,
+        xerr=errors,
+        ecolor=MUTED,
+        capsize=4,
+    )
+    for y, (share, high) in enumerate(zip(shares, highs)):
+        axes.annotate(
+            f"{share:.1f}%",
+            (high, y),
+            xytext=(8, 0),
+            textcoords="offset points",
+            va="center",
+            color=TEXT,
+        )
     axes.invert_yaxis()
     axes.grid(axis="x", color=GRID)
     axes.set_xlim(0, 100)
@@ -69,7 +100,7 @@ def outcome_chart(counts: dict[str, int], label: str) -> Figure:
 
 
 def draw_charts(csv_path: Path, out_dir: Path, label: str) -> None:
-    """Write scores.png and outcomes.png next to the CSV."""
+    """Write scores.png and outcomes.png into `out_dir`."""
     rows = load_rows(csv_path)
     with matplotlib.rc_context(STYLE):
         score_chart(machine_values(rows, "score"), label).savefig(out_dir / "scores.png")
