@@ -18,3 +18,7 @@ Deliberate choices behind the random-play experiment, signed off before the code
 | 12 | `winner` is 0 for a draw in the CSV | The column stays numeric, and a draw is explicit rather than looking like missing data. |
 | 13 | Two charts: a score histogram over all machines, and an outcome bar chart with 95% Wilson intervals | |
 | 14 | Findings are hand-written in `analysis/findings/<label>.md` and added to `summary.md`. With no file, `summary.md` says "No findings written yet" | `summary.md` is regenerated on every run, and an interpretation for one rules version would be wrong for the next. A missing interpretation stays visible. |
+| 15 | Removed tiles are reported as a total ("1 in 1,000 games"), not a mean per game | 1 removal in 1,000 games rounded to "0.00 per game", which hid it. |
+| 16 | The fidelity comparison uses the first-player win rate among decisive games | The all-games share rose from 24.8% to 38.6% only because draws fell; the second player rose too. Decisive games answer the first-player question. |
+| 17 | In the fidelity charts, every % panel uses a 0–100 axis, and the removed-tiles panel is scaled to all games | Equal heights mean equal shares, and 1 removal in 1,000 games looks as rare as it is. |
+| 18 | The slide chart (`fidelity_slide.png`) shows 3 panels with plain labels ("adjacent only", "full pipe rules") and mean scores in points; the six-panel `fidelity.png` keeps the tags | An audience doesn't know the tags. The report chart stays exact for `fidelity.md`. |

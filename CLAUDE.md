@@ -100,12 +100,11 @@ These come from my own design decisions. Hold me to them:
 
 ## Where I am
 
-1. Housekeeping: pytest back in dev dependencies, `.gitignore`, move `build_deck()` from `tests/` to
-   `src/`, commit.
-2. Make the 6 failing tests pass (Board duplicate column ids, flowers match type, AllTiles id
-   uniqueness, AllTiles matches the type table, SourceTile rejects player 3).
-3. Build `Machine`, then `Column` (lists → tuples, dicts → read-only), then `GameState`.
-4. Then: legal plays → play on a pile + release → place in the machine → scoring → seeded games and
-   agents → Monte Carlo analysis for the talk.
+1. Done: the full engine (rules 1–3, the Removal move, scoring), tagged `rules-v2`. Earlier engine:
+   `rules-v1`.
+2. Done: random-vs-random simulation (`sim/`) and analysis (`analysis/`) for both engine versions,
+   with findings, a v1 vs v2 comparison and a slide chart (`analysis/results/fidelity_slide.png`).
+3. Next: smarter agents (greedy, then heuristic) → strategy comparison runs → slides for the talk on
+   9 December 2026.
 
 When I finish a step, remind me to update the planning doc and commit.
