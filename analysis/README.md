@@ -33,4 +33,35 @@ Output:
 
 To interpret a run, write `analysis/findings/<label>.md` and rerun: it becomes the Findings section.
 
-Tests for the runner: `poetry run pytest sim/tests`.
+## Strategy tournament
+
+Five agents (random, rule-based, greedy, Monte Carlo, the gardener) each play every agent,
+themselves included, on the same seeds with the seats swapped. Each agent's strategy is
+described in plain English in its docstring under `sim/`.
+
+```sh
+poetry run python -m analysis.tournament                 # about 27 minutes on 10 cores
+poetry run python -m analysis.tournament --seeds 2 --slow-seeds 1 --rollouts 1   # quick check
+```
+
+- `--seeds`: seeds per pairing (default 100, so 200 games). `--slow-seeds`: the same for
+  Monte Carlo pairings (default 50). `--rollouts`: Monte Carlo rollouts per move (default 4).
+- Results go to `analysis/results/strategies/`: `games.csv` (the schema above with `p1_agent`
+  and `p2_agent` in front), `summary.md`, the matchup grid `matchups.png`, three
+  `head_to_head_*.png` slide charts, `luck_or_skill.png` and `mean_scores.png`.
+- Findings come from `analysis/findings/strategies.md`.
+
+## Extras
+
+Smart Monte Carlo, three gardener variants (tidy, specialist, spoiler) and the detective.
+Decisions 35 to 44 in [decisions.md](decisions.md); results in `analysis/results/extras/`.
+
+```sh
+poetry run python -m analysis.extras      # smart Monte Carlo and the variants, about 8 minutes
+poetry run python -m analysis.detective   # the detective and the oracle, about 1 minute
+```
+
+The detective's best responses come from `results/strategies/games.csv`, so run the tournament
+first. Findings come from `analysis/findings/extras.md`.
+
+Tests for the runner and the agents: `poetry run pytest sim/tests`.
