@@ -1,14 +1,20 @@
 from collections import Counter
 
 from botanik.board import Column
-from botanik.config import Colours, ColumnIDs, PlayerID
+from botanik.config import Colours, ColumnIDs, DestinationTypes, PlayerID
 from botanik.game_state import GameState
 from botanik.machine import PlacedTile
-from botanik.rules import calculate_score
+from botanik.rules import Action, calculate_score
 from botanik.tile import Tile
+from sim.agents import Move
 
 PLAYERS: tuple[PlayerID, PlayerID] = (1, 2)
 ROUNDS = 20
+
+
+def on_my_side(move: Move) -> bool:
+    """An arrival-area play onto the player's own side of a column."""
+    return isinstance(move, Action) and move.kind == DestinationTypes.player_side
 
 
 def opponent(player: PlayerID) -> PlayerID:
@@ -33,9 +39,7 @@ def linked(tile: Tile, top: Tile) -> bool:
     return tile.color == top.color or tile.type == top.type
 
 
-def released_by(
-    state: GameState, column_id: ColumnIDs, new_top: Tile
-) -> dict[PlayerID, Tile]:
+def released_by(state: GameState, column_id: ColumnIDs, new_top: Tile) -> dict[PlayerID, Tile]:
     """The side tiles in this column that `new_top` would release, by owner."""
     side_tiles = column(state, column_id).players_tiles
     return {
@@ -57,9 +61,7 @@ def machine_tiles(state: GameState, player: PlayerID) -> list[Tile]:
 def side_tiles(state: GameState, player: PlayerID) -> list[Tile]:
     """The tiles on `player`'s side of the board."""
     return [
-        tile
-        for col in state.board.columns
-        if (tile := col.get_player_tile(player)) is not None
+        tile for col in state.board.columns if (tile := col.get_player_tile(player)) is not None
     ]
 
 

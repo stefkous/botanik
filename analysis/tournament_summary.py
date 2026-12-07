@@ -135,7 +135,8 @@ def scores_section(rows: list[Row]) -> list[str]:
         "",
         (
             f"Over all of each agent's games. For scale: random vs random scores "
-            f"{RANDOM_MEAN_SCORE} on average (rules-v2); the rulebook example scores {RULEBOOK_SCORE}."
+            f"{RANDOM_MEAN_SCORE} on average (rules-v2); "
+            f"the rulebook example scores {RULEBOOK_SCORE}."
         ),
         "",
         "| Agent | Machines | Mean | Std dev |",

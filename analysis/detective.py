@@ -10,12 +10,12 @@ from multiprocessing import Pool
 from analysis.detective_report import draw_detective_chart, write_detective_summary
 from analysis.experiment import RESULTS_DIR, to_row
 from analysis.summary import load_rows
-from analysis.tournament import TOURNAMENT_COLUMNS, quiet_engine
+from analysis.tournament import TOURNAMENT_COLUMNS, quiet_engine, row_order
 from analysis.tournament_summary import Row, record
 from botanik.config import PlayerID
 from sim.agents import Agent
-from sim.board_view import opponent
-from sim.detective import SUSPECTS, DetectiveAgent
+from sim.board_view import PLAYERS, opponent
+from sim.detective import NO_ROLLOUTS, SUSPECTS, DetectiveAgent
 from sim.roster import AGENT_NAMES, VARIANT_NAMES, make_agent
 from sim.runner import play_game
 
@@ -25,8 +25,6 @@ OUT_DIR = RESULTS_DIR / "extras"
 STRATEGIES_CSV = RESULTS_DIR / "strategies" / "games.csv"
 DETECTIVE_COLUMNS = [*TOURNAMENT_COLUMNS, "guess"]
 LEFT_OUT = "monte-carlo"
-NO_ROLLOUTS = 0
-SEATS: tuple[PlayerID, PlayerID] = (1, 2)
 
 
 def response_rate(rows: list[Row], suspect: str, agent: str) -> float:
@@ -89,13 +87,8 @@ def detective_jobs(seeds: int, responses: dict[str, str]) -> list[DetectiveJob]:
         for oracle, names in ((False, opponents), (True, list(SUSPECTS)))
         for name in names
         for seed in range(seeds)
-        for seat in SEATS
+        for seat in PLAYERS
     ]
-
-
-def row_order(row: dict[str, int | str]) -> tuple[str, str, int]:
-    """Sort key for CSV rows: pairing, then seed."""
-    return str(row["p1_agent"]), str(row["p2_agent"]), int(row["seed"])
 
 
 def main() -> None:

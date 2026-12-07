@@ -11,17 +11,17 @@ from sim.gardener.arrival import choose_arrival
 from sim.gardener.machine import choose_placement
 from sim.gardener.swap import choose_swap
 
+type PendingMove = Placement | MecaSwap
 
-def pending_of(move: Move) -> PendingTile:
+
+def pending_of(move: PendingMove) -> PendingTile:
     """The pending tile a placement, swap or removal is about."""
     if isinstance(move, MecaSwap):
         return move.meca_tile
-    if isinstance(move, Action):
-        raise TypeError("an arrival-area play has no pending tile")
     return move.pending_tile
 
 
-def oldest_pending_moves(state: GameState, moves: list[Move]) -> list[Move]:
+def oldest_pending_moves(state: GameState, moves: list[PendingMove]) -> list[PendingMove]:
     """The moves for the first of my pending tiles, in the order they were released."""
     tiles = {pending_of(move) for move in moves}
     oldest = next(pending for pending in state.pending_tiles if pending in tiles)
@@ -67,14 +67,15 @@ class GardenerAgent:
         """The moves left after the rule group that applies to this decision."""
         actions = [move for move in moves if isinstance(move, Action)]
         if actions:
-            return list(self.arrival(state, actions))
-        own = oldest_pending_moves(state, moves)
+            return self.arrival(state, actions)
+        pending = [move for move in moves if not isinstance(move, Action)]
+        own = oldest_pending_moves(state, pending)
         swaps = [move for move in own if isinstance(move, MecaSwap)]
         if swaps:
-            return list(self.swap(state, swaps))
+            return self.swap(state, swaps)
         placements = [move for move in own if isinstance(move, Placement)]
         if placements:
-            return list(self.placement(state.machines[self.player_id - 1], placements))
+            return self.placement(state.machines[self.player_id - 1], placements)
         return own
 
     def choose(self, state: GameState, moves: list[Move]) -> Move:

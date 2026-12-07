@@ -32,9 +32,8 @@ def cell_text(result: Record, self_play: bool) -> str:
     """Win rate, interval and draw rate for one grid cell."""
     low, high = result.interval
     who = "1st player " if self_play else ""
-    return (
-        f"{who}{result.win_rate:.0%}\n{low:.0%}–{high:.0%}\ndraws {result.draws / result.games:.0%}"
-    )
+    draws = result.draws / result.games
+    return f"{who}{result.win_rate:.0%}\n{low:.0%}–{high:.0%}\ndraws {draws:.0%}"
 
 
 def matchup_chart(rows: list[Row]) -> Figure:

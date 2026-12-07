@@ -7,6 +7,7 @@ from botanik.rules import Action
 from sim.board_view import (
     is_final_rounds,
     machine_tiles,
+    on_my_side,
     opponent,
     released_by,
     side_tiles,
@@ -44,11 +45,6 @@ def my_released_flowers(state: GameState, me: PlayerID, action: Action) -> int:
     return releases(state, action).get(me, 0)
 
 
-def on_my_side(action: Action) -> bool:
-    """A play onto my own side of a column."""
-    return not is_central(action)
-
-
 def flowers(action: Action) -> int:
     """A2: the flowers on the tile being played."""
     return action.tile.flowers
@@ -59,9 +55,7 @@ def colour_match(counts: Counter[Colours], action: Action) -> int:
     return counts[action.tile.color]
 
 
-def flower_or_colour_on_my_side(
-    counts: Counter[Colours], candidates: list[Action]
-) -> list[Action]:
+def flower_or_colour_on_my_side(counts: Counter[Colours], candidates: list[Action]) -> list[Action]:
     """A2: on my side, the tile with most flowers, else the best colour match."""
     side = [action for action in candidates if on_my_side(action)]
     if not side:
@@ -77,9 +71,7 @@ def is_meca_on_my_side(action: Action) -> bool:
     return on_my_side(action) and action.tile.type == TileTypes.meca_botanist
 
 
-def release_balance(
-    state: GameState, me: PlayerID, targets: set[Colours], action: Action
-) -> int:
+def release_balance(state: GameState, me: PlayerID, targets: set[Colours], action: Action) -> int:
     """A4: more of my tiles released, fewer of theirs, target colours first.
 
     Packed as one number so `best_by` compares the three in that order.
@@ -93,9 +85,7 @@ def release_balance(
     return 100 * mine - 10 * theirs + on_target
 
 
-def tops_for_opponent(
-    state: GameState, their_colours: set[Colours], action: Action
-) -> int:
+def tops_for_opponent(state: GameState, their_colours: set[Colours], action: Action) -> int:
     """A6: central pile tops in the opponent's main machine colour, after this play (negated)."""
     tops = {col.id: col.top_central_tile for col in state.board.columns}
     if is_central(action):
@@ -105,9 +95,7 @@ def tops_for_opponent(
 
 def my_colour_counts(state: GameState, me: PlayerID) -> Counter[Colours]:
     """Colours over my machine tiles plus my side tiles."""
-    return Counter(
-        tile.color for tile in machine_tiles(state, me) + side_tiles(state, me)
-    )
+    return Counter(tile.color for tile in machine_tiles(state, me) + side_tiles(state, me))
 
 
 def choose_arrival(

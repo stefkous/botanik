@@ -1,5 +1,6 @@
 import random
 from dataclasses import dataclass, field
+from functools import partial
 
 from botanik.config import PlayerID
 from botanik.game_state import GameState
@@ -7,7 +8,7 @@ from botanik.machine import Machine
 from botanik.rules import Placement, apply_move, calculate_score, legal_moves
 from sim.agents import Move
 from sim.board_view import opponent, score_difference
-from sim.preferences import pick_best
+from sim.preferences import best_by, pick_best
 from sim.runner import deciding_player, stuck
 
 
@@ -70,8 +71,7 @@ class GreedyAgent:
 
     def candidates(self, state: GameState, moves: list[Move]) -> list[Move]:
         """The moves tied for the best score difference straight after them."""
-        values = [self.value(state, move) for move in moves]
-        return [move for move, value in zip(moves, values) if value == max(values)]
+        return best_by(moves, partial(self.value, state))
 
     def choose(self, state: GameState, moves: list[Move]) -> Move:
         """One of the moves with the best score difference, ties broken at random."""

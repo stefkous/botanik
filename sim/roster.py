@@ -23,6 +23,8 @@ def make_agent(name: str, seed: int, player_id: PlayerID, rollouts: int) -> Agen
         case "greedy":
             return GreedyAgent(seed=seed, player_id=player_id)
         case "monte-carlo":
+            if rollouts < 1:
+                raise ValueError(f"Monte Carlo needs at least 1 rollout, got {rollouts}")
             return MonteCarloAgent(seed=seed, player_id=player_id, rollouts=rollouts)
         case "gardener":
             return GardenerAgent(seed=seed, player_id=player_id)

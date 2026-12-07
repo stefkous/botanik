@@ -6,13 +6,8 @@ from botanik.config import DestinationTypes, PlayerID
 from botanik.game_state import GameState
 from botanik.rules import Action, Placement, connected_positions
 from sim.agents import Move
-from sim.board_view import released_by
+from sim.board_view import on_my_side, released_by
 from sim.preferences import prefer
-
-
-def on_my_side(move: Move) -> bool:
-    """An arrival-area play onto my own side of a column."""
-    return isinstance(move, Action) and move.kind == DestinationTypes.player_side
 
 
 def keeps_my_tile(state: GameState, player: PlayerID, move: Move) -> bool:

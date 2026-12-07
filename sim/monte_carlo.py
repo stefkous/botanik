@@ -1,6 +1,7 @@
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from operator import itemgetter
 
 from botanik.config import PlayerID
 from botanik.game_state import GameState
@@ -61,7 +62,7 @@ class MonteCarloAgent:
             return moves
         scored = [(self.ranker.value(state, move), move) for move in moves]
         self.rng.shuffle(scored)
-        scored.sort(key=greedy_value, reverse=True)
+        scored.sort(key=itemgetter(0), reverse=True)
         return [move for _, move in scored[: self.top_moves]]
 
     def choose(self, state: GameState, moves: list[Move]) -> Move:
@@ -71,8 +72,3 @@ class MonteCarloAgent:
         moves = self.shortlist(state, moves)
         values = [self.value(state, move) for move in moves]
         return pick_best(moves, values, self.rng)
-
-
-def greedy_value(scored: tuple[int, Move]) -> int:
-    """Sort key: the greedy value of a (value, move) pair."""
-    return scored[0]
